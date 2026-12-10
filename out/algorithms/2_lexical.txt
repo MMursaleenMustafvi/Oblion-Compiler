@@ -1,0 +1,986 @@
+==============================================================================
+  PHASE 2 : LEXICAL ANALYSIS
+==============================================================================
+
+--- 2.1 Regular definitions of the tokens -----------------------------------
+  letter      -> [A-Za-z]
+  digit       -> [0-9]
+  id          -> (letter | _)(letter | digit | _)*          (max 31 chars, not a keyword)
+  keyword     -> OBLION|MAIN|FUNC|GIVE|NUM|REAL|LETTER|TEXT|FLAG|VOID|TRUE|FALSE|IF|ELSE
+                 |CHOOSE|OPTION|OTHERWISE|STOP|SKIP|FOR|WHILE|DO|AND|OR|NOT|SHOW|ASK
+  num_lit     -> digit+
+  real_lit    -> digit+ . digit+ ( (e|E) (+|-)? digit+ )?  |  digit+ (e|E) (+|-)? digit+
+  char_lit    -> ' ( [^'\\\n] | escape ) '
+  str_lit     -> " ( [^"\\\n] | escape )* "
+  escape      -> \\ (n | t | 0 | \\ | " | ')
+  arith_op    -> + | - | * | / | % | ++ | --
+  assign_op   -> = | += | -= | *= | /= | %=
+  relop       -> == | != | < | <= | > | >=
+  logical_op  -> AND | OR | NOT | && | || | !
+  delimiter   -> ( | ) | { | } | [ | ] | ; | , | :
+  comment     -> // [^\n]*   |   /* ( [^*] | *+[^*/] )* *+ /
+  whitespace  -> ( blank | \t | \r | \n )+
+
+--- 2.2 Finite state machines used for token recognition --------------------
+  DFA 1: identifiers, keywords and numeric literals (table-driven, src/lexer.cpp)
+  classes: L=letter D=digit _=underscore .=dot E=e/E S=+/- O=other
+
++------------+----+----+----+----+----+----+---+-------------------+
+| state      | L  | D  | _  | .  | E  | S  | O | accepting         |
++------------+----+----+----+----+----+----+---+-------------------+
+| q0 start   | q1 | q2 | q1 | -  | q1 | -  | - | no                |
+| q1 ident   | q1 | q1 | q1 | -  | q1 | -  | - | yes: ID / keyword |
+| q2 int     | -  | q2 | -  | q3 | q5 | -  | - | yes: NUM_LIT      |
+| q3 dot     | -  | q4 | -  | -  | -  | -  | - | no                |
+| q4 frac    | -  | q4 | -  | -  | q5 | -  | - | yes: REAL_LIT     |
+| q5 exp     | -  | q7 | -  | -  | -  | q6 | - | no                |
+| q6 expsign | -  | q7 | -  | -  | -  | -  | - | no                |
+| q7 expdig  | -  | q7 | -  | -  | -  | -  | - | yes: REAL_LIT     |
++------------+----+----+----+----+----+----+---+-------------------+
+
+  DFA 2: operators (hand-coded, one-character lookahead + retract)
+    q0 --'+'--> q1 --'+'--> [++]   q1 --'='--> [+=]   q1 --other/retract--> [+]
+    q0 --'-'--> q2 --'-'--> [--]   q2 --'='--> [-=]   q2 --other/retract--> [-]
+    q0 --'*'|'/'|'%'--> q3 --'='--> [op=]             q3 --other/retract--> [op]
+    q0 --'='--> q4 --'='--> [==]   q4 --other/retract--> [=]
+    q0 --'!'--> q5 --'='--> [!=]   q5 --other/retract--> [! = NOT]
+    q0 --'<'--> q6 --'='--> [<=]   q6 --other/retract--> [<]
+    q0 --'>'--> q7 --'='--> [>=]   q7 --other/retract--> [>]
+    q0 --'&'--> q8 --'&'--> [&& = AND]   q8 --other--> LEXICAL ERROR
+    q0 --'|'--> q9 --'|'--> [|| = OR]    q9 --other--> LEXICAL ERROR
+
+  DFA 3: literals and comments
+    q0 --'"'--> s1 --[^"\\\n]--> s1 --'\\'--> s2 --esc--> s1 --'"'--> [str_lit]   s1 --\n|EOF--> ERROR
+    q0 --'\''--> c1 --char|esc--> c2 --'\''--> [char_lit]                       otherwise ERROR
+    q0 --'/'--> m1 --'/'--> m2 --[^\n]--> m2 --\n--> (skip comment)
+                 m1 --'*'--> m3 --'*'--> m4 --'/'--> (skip comment)   m3/m4 --EOF--> ERROR
+
+--- 2.3 Input buffering -----------------------------------------------------
+  Scheme: buffer pair with sentinels.  Two halves of N = 64 characters, each followed
+  by a '\0' sentinel.  The forward pointer needs only ONE test per character (is it the sentinel?);
+  at a sentinel the other half is reloaded (unless it is still valid after a retract).
+  The lexer retracts (moves 'forward' back) after reading one character of lookahead, e.g. for
+  '<' vs '<=' or at the end of identifiers and numbers.
+  Source size: 3830 characters, buffer half loads: 60
+
+--- 2.4 Token stream (token, lexeme) ----------------------------------------
++-----+----------+----------------+-----------+-------------------------------+------------------------------------+
+| #   | line:col | token class    | token     | lexeme                        | value                              |
++-----+----------+----------------+-----------+-------------------------------+------------------------------------+
+| 1   | 2:1      | KEYWORD        | OBLION    | OBLION                        |                                    |
+| 2   | 2:8      | IDENTIFIER     | id        | Algorithms                    |                                    |
+| 3   | 2:19     | DELIMITER      | {         | {                             |                                    |
+| 4   | 4:5      | KEYWORD        | NUM       | NUM                           |                                    |
+| 5   | 4:9      | IDENTIFIER     | id        | calls                         |                                    |
+| 6   | 4:15     | ASSIGN_OP      | =         | =                             |                                    |
+| 7   | 4:17     | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 8   | 4:18     | DELIMITER      | ;         | ;                             |                                    |
+| 9   | 6:5      | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 10  | 6:10     | KEYWORD        | NUM       | NUM                           |                                    |
+| 11  | 6:14     | IDENTIFIER     | id        | fib                           |                                    |
+| 12  | 6:17     | DELIMITER      | (         | (                             |                                    |
+| 13  | 6:18     | KEYWORD        | NUM       | NUM                           |                                    |
+| 14  | 6:22     | IDENTIFIER     | id        | n                             |                                    |
+| 15  | 6:23     | DELIMITER      | )         | )                             |                                    |
+| 16  | 6:25     | DELIMITER      | {         | {                             |                                    |
+| 17  | 7:9      | IDENTIFIER     | id        | calls                         |                                    |
+| 18  | 7:14     | ARITH_OP       | ++        | ++                            |                                    |
+| 19  | 7:16     | DELIMITER      | ;         | ;                             |                                    |
+| 20  | 8:9      | KEYWORD        | IF        | IF                            |                                    |
+| 21  | 8:12     | DELIMITER      | (         | (                             |                                    |
+| 22  | 8:13     | IDENTIFIER     | id        | n                             |                                    |
+| 23  | 8:15     | RELATIONAL_OP  | <         | <                             |                                    |
+| 24  | 8:17     | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 25  | 8:18     | DELIMITER      | )         | )                             |                                    |
+| 26  | 8:20     | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 27  | 8:25     | IDENTIFIER     | id        | n                             |                                    |
+| 28  | 8:26     | DELIMITER      | ;         | ;                             |                                    |
+| 29  | 9:9      | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 30  | 9:14     | IDENTIFIER     | id        | fib                           |                                    |
+| 31  | 9:17     | DELIMITER      | (         | (                             |                                    |
+| 32  | 9:18     | IDENTIFIER     | id        | n                             |                                    |
+| 33  | 9:20     | ARITH_OP       | -         | -                             |                                    |
+| 34  | 9:22     | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 35  | 9:23     | DELIMITER      | )         | )                             |                                    |
+| 36  | 9:25     | ARITH_OP       | +         | +                             |                                    |
+| 37  | 9:27     | IDENTIFIER     | id        | fib                           |                                    |
+| 38  | 9:30     | DELIMITER      | (         | (                             |                                    |
+| 39  | 9:31     | IDENTIFIER     | id        | n                             |                                    |
+| 40  | 9:33     | ARITH_OP       | -         | -                             |                                    |
+| 41  | 9:35     | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 42  | 9:36     | DELIMITER      | )         | )                             |                                    |
+| 43  | 9:37     | DELIMITER      | ;         | ;                             |                                    |
+| 44  | 10:5     | DELIMITER      | }         | }                             |                                    |
+| 45  | 12:5     | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 46  | 12:10    | KEYWORD        | NUM       | NUM                           |                                    |
+| 47  | 12:14    | IDENTIFIER     | id        | gcd                           |                                    |
+| 48  | 12:17    | DELIMITER      | (         | (                             |                                    |
+| 49  | 12:18    | KEYWORD        | NUM       | NUM                           |                                    |
+| 50  | 12:22    | IDENTIFIER     | id        | a                             |                                    |
+| 51  | 12:23    | DELIMITER      | ,         | ,                             |                                    |
+| 52  | 12:25    | KEYWORD        | NUM       | NUM                           |                                    |
+| 53  | 12:29    | IDENTIFIER     | id        | b                             |                                    |
+| 54  | 12:30    | DELIMITER      | )         | )                             |                                    |
+| 55  | 12:32    | DELIMITER      | {         | {                             |                                    |
+| 56  | 13:9     | KEYWORD        | WHILE     | WHILE                         |                                    |
+| 57  | 13:15    | DELIMITER      | (         | (                             |                                    |
+| 58  | 13:16    | IDENTIFIER     | id        | b                             |                                    |
+| 59  | 13:18    | RELATIONAL_OP  | !=        | !=                            |                                    |
+| 60  | 13:21    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 61  | 13:22    | DELIMITER      | )         | )                             |                                    |
+| 62  | 13:24    | DELIMITER      | {         | {                             |                                    |
+| 63  | 14:13    | KEYWORD        | NUM       | NUM                           |                                    |
+| 64  | 14:17    | IDENTIFIER     | id        | t                             |                                    |
+| 65  | 14:19    | ASSIGN_OP      | =         | =                             |                                    |
+| 66  | 14:21    | IDENTIFIER     | id        | a                             |                                    |
+| 67  | 14:23    | ARITH_OP       | %         | %                             |                                    |
+| 68  | 14:25    | IDENTIFIER     | id        | b                             |                                    |
+| 69  | 14:26    | DELIMITER      | ;         | ;                             |                                    |
+| 70  | 15:13    | IDENTIFIER     | id        | a                             |                                    |
+| 71  | 15:15    | ASSIGN_OP      | =         | =                             |                                    |
+| 72  | 15:17    | IDENTIFIER     | id        | b                             |                                    |
+| 73  | 15:18    | DELIMITER      | ;         | ;                             |                                    |
+| 74  | 16:13    | IDENTIFIER     | id        | b                             |                                    |
+| 75  | 16:15    | ASSIGN_OP      | =         | =                             |                                    |
+| 76  | 16:17    | IDENTIFIER     | id        | t                             |                                    |
+| 77  | 16:18    | DELIMITER      | ;         | ;                             |                                    |
+| 78  | 17:9     | DELIMITER      | }         | }                             |                                    |
+| 79  | 18:9     | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 80  | 18:14    | IDENTIFIER     | id        | a                             |                                    |
+| 81  | 18:15    | DELIMITER      | ;         | ;                             |                                    |
+| 82  | 19:5     | DELIMITER      | }         | }                             |                                    |
+| 83  | 21:5     | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 84  | 21:10    | KEYWORD        | VOID      | VOID                          |                                    |
+| 85  | 21:15    | IDENTIFIER     | id        | bubbleSort                    |                                    |
+| 86  | 21:25    | DELIMITER      | (         | (                             |                                    |
+| 87  | 21:26    | KEYWORD        | NUM       | NUM                           |                                    |
+| 88  | 21:30    | IDENTIFIER     | id        | v                             |                                    |
+| 89  | 21:31    | DELIMITER      | [         | [                             |                                    |
+| 90  | 21:32    | DELIMITER      | ]         | ]                             |                                    |
+| 91  | 21:33    | DELIMITER      | ,         | ,                             |                                    |
+| 92  | 21:35    | KEYWORD        | NUM       | NUM                           |                                    |
+| 93  | 21:39    | IDENTIFIER     | id        | n                             |                                    |
+| 94  | 21:40    | DELIMITER      | )         | )                             |                                    |
+| 95  | 21:42    | DELIMITER      | {         | {                             |                                    |
+| 96  | 22:9     | KEYWORD        | FOR       | FOR                           |                                    |
+| 97  | 22:13    | DELIMITER      | (         | (                             |                                    |
+| 98  | 22:14    | KEYWORD        | NUM       | NUM                           |                                    |
+| 99  | 22:18    | IDENTIFIER     | id        | i                             |                                    |
+| 100 | 22:20    | ASSIGN_OP      | =         | =                             |                                    |
+| 101 | 22:22    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 102 | 22:23    | DELIMITER      | ;         | ;                             |                                    |
+| 103 | 22:25    | IDENTIFIER     | id        | i                             |                                    |
+| 104 | 22:27    | RELATIONAL_OP  | <         | <                             |                                    |
+| 105 | 22:29    | IDENTIFIER     | id        | n                             |                                    |
+| 106 | 22:31    | ARITH_OP       | -         | -                             |                                    |
+| 107 | 22:33    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 108 | 22:34    | DELIMITER      | ;         | ;                             |                                    |
+| 109 | 22:36    | IDENTIFIER     | id        | i                             |                                    |
+| 110 | 22:37    | ARITH_OP       | ++        | ++                            |                                    |
+| 111 | 22:39    | DELIMITER      | )         | )                             |                                    |
+| 112 | 22:41    | DELIMITER      | {         | {                             |                                    |
+| 113 | 23:13    | KEYWORD        | FLAG      | FLAG                          |                                    |
+| 114 | 23:18    | IDENTIFIER     | id        | swapped                       |                                    |
+| 115 | 23:26    | ASSIGN_OP      | =         | =                             |                                    |
+| 116 | 23:28    | BOOL_LITERAL   | FALSE     | FALSE                         | FLAG FALSE                         |
+| 117 | 23:33    | DELIMITER      | ;         | ;                             |                                    |
+| 118 | 24:13    | KEYWORD        | FOR       | FOR                           |                                    |
+| 119 | 24:17    | DELIMITER      | (         | (                             |                                    |
+| 120 | 24:18    | KEYWORD        | NUM       | NUM                           |                                    |
+| 121 | 24:22    | IDENTIFIER     | id        | j                             |                                    |
+| 122 | 24:24    | ASSIGN_OP      | =         | =                             |                                    |
+| 123 | 24:26    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 124 | 24:27    | DELIMITER      | ;         | ;                             |                                    |
+| 125 | 24:29    | IDENTIFIER     | id        | j                             |                                    |
+| 126 | 24:31    | RELATIONAL_OP  | <         | <                             |                                    |
+| 127 | 24:33    | IDENTIFIER     | id        | n                             |                                    |
+| 128 | 24:35    | ARITH_OP       | -         | -                             |                                    |
+| 129 | 24:37    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 130 | 24:39    | ARITH_OP       | -         | -                             |                                    |
+| 131 | 24:41    | IDENTIFIER     | id        | i                             |                                    |
+| 132 | 24:42    | DELIMITER      | ;         | ;                             |                                    |
+| 133 | 24:44    | IDENTIFIER     | id        | j                             |                                    |
+| 134 | 24:45    | ARITH_OP       | ++        | ++                            |                                    |
+| 135 | 24:47    | DELIMITER      | )         | )                             |                                    |
+| 136 | 24:49    | DELIMITER      | {         | {                             |                                    |
+| 137 | 25:17    | KEYWORD        | IF        | IF                            |                                    |
+| 138 | 25:20    | DELIMITER      | (         | (                             |                                    |
+| 139 | 25:21    | IDENTIFIER     | id        | v                             |                                    |
+| 140 | 25:22    | DELIMITER      | [         | [                             |                                    |
+| 141 | 25:23    | IDENTIFIER     | id        | j                             |                                    |
+| 142 | 25:24    | DELIMITER      | ]         | ]                             |                                    |
+| 143 | 25:26    | RELATIONAL_OP  | >         | >                             |                                    |
+| 144 | 25:28    | IDENTIFIER     | id        | v                             |                                    |
+| 145 | 25:29    | DELIMITER      | [         | [                             |                                    |
+| 146 | 25:30    | IDENTIFIER     | id        | j                             |                                    |
+| 147 | 25:32    | ARITH_OP       | +         | +                             |                                    |
+| 148 | 25:34    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 149 | 25:35    | DELIMITER      | ]         | ]                             |                                    |
+| 150 | 25:36    | DELIMITER      | )         | )                             |                                    |
+| 151 | 25:38    | DELIMITER      | {         | {                             |                                    |
+| 152 | 26:21    | KEYWORD        | NUM       | NUM                           |                                    |
+| 153 | 26:25    | IDENTIFIER     | id        | tmp                           |                                    |
+| 154 | 26:29    | ASSIGN_OP      | =         | =                             |                                    |
+| 155 | 26:31    | IDENTIFIER     | id        | v                             |                                    |
+| 156 | 26:32    | DELIMITER      | [         | [                             |                                    |
+| 157 | 26:33    | IDENTIFIER     | id        | j                             |                                    |
+| 158 | 26:34    | DELIMITER      | ]         | ]                             |                                    |
+| 159 | 26:35    | DELIMITER      | ;         | ;                             |                                    |
+| 160 | 27:21    | IDENTIFIER     | id        | v                             |                                    |
+| 161 | 27:22    | DELIMITER      | [         | [                             |                                    |
+| 162 | 27:23    | IDENTIFIER     | id        | j                             |                                    |
+| 163 | 27:24    | DELIMITER      | ]         | ]                             |                                    |
+| 164 | 27:26    | ASSIGN_OP      | =         | =                             |                                    |
+| 165 | 27:28    | IDENTIFIER     | id        | v                             |                                    |
+| 166 | 27:29    | DELIMITER      | [         | [                             |                                    |
+| 167 | 27:30    | IDENTIFIER     | id        | j                             |                                    |
+| 168 | 27:32    | ARITH_OP       | +         | +                             |                                    |
+| 169 | 27:34    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 170 | 27:35    | DELIMITER      | ]         | ]                             |                                    |
+| 171 | 27:36    | DELIMITER      | ;         | ;                             |                                    |
+| 172 | 28:21    | IDENTIFIER     | id        | v                             |                                    |
+| 173 | 28:22    | DELIMITER      | [         | [                             |                                    |
+| 174 | 28:23    | IDENTIFIER     | id        | j                             |                                    |
+| 175 | 28:25    | ARITH_OP       | +         | +                             |                                    |
+| 176 | 28:27    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 177 | 28:28    | DELIMITER      | ]         | ]                             |                                    |
+| 178 | 28:30    | ASSIGN_OP      | =         | =                             |                                    |
+| 179 | 28:32    | IDENTIFIER     | id        | tmp                           |                                    |
+| 180 | 28:35    | DELIMITER      | ;         | ;                             |                                    |
+| 181 | 29:21    | IDENTIFIER     | id        | swapped                       |                                    |
+| 182 | 29:29    | ASSIGN_OP      | =         | =                             |                                    |
+| 183 | 29:31    | BOOL_LITERAL   | TRUE      | TRUE                          | FLAG TRUE                          |
+| 184 | 29:35    | DELIMITER      | ;         | ;                             |                                    |
+| 185 | 30:17    | DELIMITER      | }         | }                             |                                    |
+| 186 | 31:13    | DELIMITER      | }         | }                             |                                    |
+| 187 | 32:13    | KEYWORD        | IF        | IF                            |                                    |
+| 188 | 32:16    | DELIMITER      | (         | (                             |                                    |
+| 189 | 32:17    | LOGICAL_OP     | NOT       | NOT                           |                                    |
+| 190 | 32:21    | IDENTIFIER     | id        | swapped                       |                                    |
+| 191 | 32:28    | DELIMITER      | )         | )                             |                                    |
+| 192 | 32:30    | KEYWORD        | STOP      | STOP                          |                                    |
+| 193 | 32:34    | DELIMITER      | ;         | ;                             |                                    |
+| 194 | 33:9     | DELIMITER      | }         | }                             |                                    |
+| 195 | 34:5     | DELIMITER      | }         | }                             |                                    |
+| 196 | 36:5     | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 197 | 36:10    | KEYWORD        | NUM       | NUM                           |                                    |
+| 198 | 36:14    | IDENTIFIER     | id        | binarySearch                  |                                    |
+| 199 | 36:26    | DELIMITER      | (         | (                             |                                    |
+| 200 | 36:27    | KEYWORD        | NUM       | NUM                           |                                    |
+| 201 | 36:31    | IDENTIFIER     | id        | v                             |                                    |
+| 202 | 36:32    | DELIMITER      | [         | [                             |                                    |
+| 203 | 36:33    | DELIMITER      | ]         | ]                             |                                    |
+| 204 | 36:34    | DELIMITER      | ,         | ,                             |                                    |
+| 205 | 36:36    | KEYWORD        | NUM       | NUM                           |                                    |
+| 206 | 36:40    | IDENTIFIER     | id        | n                             |                                    |
+| 207 | 36:41    | DELIMITER      | ,         | ,                             |                                    |
+| 208 | 36:43    | KEYWORD        | NUM       | NUM                           |                                    |
+| 209 | 36:47    | IDENTIFIER     | id        | key                           |                                    |
+| 210 | 36:50    | DELIMITER      | )         | )                             |                                    |
+| 211 | 36:52    | DELIMITER      | {         | {                             |                                    |
+| 212 | 37:9     | KEYWORD        | NUM       | NUM                           |                                    |
+| 213 | 37:13    | IDENTIFIER     | id        | lo                            |                                    |
+| 214 | 37:16    | ASSIGN_OP      | =         | =                             |                                    |
+| 215 | 37:18    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 216 | 37:19    | DELIMITER      | ,         | ,                             |                                    |
+| 217 | 37:21    | IDENTIFIER     | id        | hi                            |                                    |
+| 218 | 37:24    | ASSIGN_OP      | =         | =                             |                                    |
+| 219 | 37:26    | IDENTIFIER     | id        | n                             |                                    |
+| 220 | 37:28    | ARITH_OP       | -         | -                             |                                    |
+| 221 | 37:30    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 222 | 37:31    | DELIMITER      | ;         | ;                             |                                    |
+| 223 | 38:9     | KEYWORD        | WHILE     | WHILE                         |                                    |
+| 224 | 38:15    | DELIMITER      | (         | (                             |                                    |
+| 225 | 38:16    | IDENTIFIER     | id        | lo                            |                                    |
+| 226 | 38:19    | RELATIONAL_OP  | <=        | <=                            |                                    |
+| 227 | 38:22    | IDENTIFIER     | id        | hi                            |                                    |
+| 228 | 38:24    | DELIMITER      | )         | )                             |                                    |
+| 229 | 38:26    | DELIMITER      | {         | {                             |                                    |
+| 230 | 39:13    | KEYWORD        | NUM       | NUM                           |                                    |
+| 231 | 39:17    | IDENTIFIER     | id        | mid                           |                                    |
+| 232 | 39:21    | ASSIGN_OP      | =         | =                             |                                    |
+| 233 | 39:23    | DELIMITER      | (         | (                             |                                    |
+| 234 | 39:24    | IDENTIFIER     | id        | lo                            |                                    |
+| 235 | 39:27    | ARITH_OP       | +         | +                             |                                    |
+| 236 | 39:29    | IDENTIFIER     | id        | hi                            |                                    |
+| 237 | 39:31    | DELIMITER      | )         | )                             |                                    |
+| 238 | 39:33    | ARITH_OP       | /         | /                             |                                    |
+| 239 | 39:35    | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 240 | 39:36    | DELIMITER      | ;         | ;                             |                                    |
+| 241 | 40:13    | KEYWORD        | IF        | IF                            |                                    |
+| 242 | 40:16    | DELIMITER      | (         | (                             |                                    |
+| 243 | 40:17    | IDENTIFIER     | id        | v                             |                                    |
+| 244 | 40:18    | DELIMITER      | [         | [                             |                                    |
+| 245 | 40:19    | IDENTIFIER     | id        | mid                           |                                    |
+| 246 | 40:22    | DELIMITER      | ]         | ]                             |                                    |
+| 247 | 40:24    | RELATIONAL_OP  | ==        | ==                            |                                    |
+| 248 | 40:27    | IDENTIFIER     | id        | key                           |                                    |
+| 249 | 40:30    | DELIMITER      | )         | )                             |                                    |
+| 250 | 40:32    | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 251 | 40:37    | IDENTIFIER     | id        | mid                           |                                    |
+| 252 | 40:40    | DELIMITER      | ;         | ;                             |                                    |
+| 253 | 41:13    | KEYWORD        | IF        | IF                            |                                    |
+| 254 | 41:16    | DELIMITER      | (         | (                             |                                    |
+| 255 | 41:17    | IDENTIFIER     | id        | v                             |                                    |
+| 256 | 41:18    | DELIMITER      | [         | [                             |                                    |
+| 257 | 41:19    | IDENTIFIER     | id        | mid                           |                                    |
+| 258 | 41:22    | DELIMITER      | ]         | ]                             |                                    |
+| 259 | 41:24    | RELATIONAL_OP  | <         | <                             |                                    |
+| 260 | 41:26    | IDENTIFIER     | id        | key                           |                                    |
+| 261 | 41:29    | DELIMITER      | )         | )                             |                                    |
+| 262 | 41:31    | IDENTIFIER     | id        | lo                            |                                    |
+| 263 | 41:34    | ASSIGN_OP      | =         | =                             |                                    |
+| 264 | 41:36    | IDENTIFIER     | id        | mid                           |                                    |
+| 265 | 41:40    | ARITH_OP       | +         | +                             |                                    |
+| 266 | 41:42    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 267 | 41:43    | DELIMITER      | ;         | ;                             |                                    |
+| 268 | 42:13    | KEYWORD        | ELSE      | ELSE                          |                                    |
+| 269 | 42:18    | IDENTIFIER     | id        | hi                            |                                    |
+| 270 | 42:21    | ASSIGN_OP      | =         | =                             |                                    |
+| 271 | 42:23    | IDENTIFIER     | id        | mid                           |                                    |
+| 272 | 42:27    | ARITH_OP       | -         | -                             |                                    |
+| 273 | 42:29    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 274 | 42:30    | DELIMITER      | ;         | ;                             |                                    |
+| 275 | 43:9     | DELIMITER      | }         | }                             |                                    |
+| 276 | 44:9     | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 277 | 44:14    | ARITH_OP       | -         | -                             |                                    |
+| 278 | 44:15    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 279 | 44:16    | DELIMITER      | ;         | ;                             |                                    |
+| 280 | 45:5     | DELIMITER      | }         | }                             |                                    |
+| 281 | 47:5     | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 282 | 47:10    | KEYWORD        | TEXT      | TEXT                          |                                    |
+| 283 | 47:15    | IDENTIFIER     | id        | join                          |                                    |
+| 284 | 47:19    | DELIMITER      | (         | (                             |                                    |
+| 285 | 47:20    | KEYWORD        | NUM       | NUM                           |                                    |
+| 286 | 47:24    | IDENTIFIER     | id        | v                             |                                    |
+| 287 | 47:25    | DELIMITER      | [         | [                             |                                    |
+| 288 | 47:26    | DELIMITER      | ]         | ]                             |                                    |
+| 289 | 47:27    | DELIMITER      | ,         | ,                             |                                    |
+| 290 | 47:29    | KEYWORD        | NUM       | NUM                           |                                    |
+| 291 | 47:33    | IDENTIFIER     | id        | n                             |                                    |
+| 292 | 47:34    | DELIMITER      | )         | )                             |                                    |
+| 293 | 47:36    | DELIMITER      | {         | {                             |                                    |
+| 294 | 48:9     | KEYWORD        | TEXT      | TEXT                          |                                    |
+| 295 | 48:14    | IDENTIFIER     | id        | s                             |                                    |
+| 296 | 48:16    | ASSIGN_OP      | =         | =                             |                                    |
+| 297 | 48:18    | TEXT_LITERAL   | str_lit   | "["                           | TEXT "["                           |
+| 298 | 48:21    | DELIMITER      | ;         | ;                             |                                    |
+| 299 | 49:9     | KEYWORD        | FOR       | FOR                           |                                    |
+| 300 | 49:13    | DELIMITER      | (         | (                             |                                    |
+| 301 | 49:14    | KEYWORD        | NUM       | NUM                           |                                    |
+| 302 | 49:18    | IDENTIFIER     | id        | i                             |                                    |
+| 303 | 49:20    | ASSIGN_OP      | =         | =                             |                                    |
+| 304 | 49:22    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 305 | 49:23    | DELIMITER      | ;         | ;                             |                                    |
+| 306 | 49:25    | IDENTIFIER     | id        | i                             |                                    |
+| 307 | 49:27    | RELATIONAL_OP  | <         | <                             |                                    |
+| 308 | 49:29    | IDENTIFIER     | id        | n                             |                                    |
+| 309 | 49:30    | DELIMITER      | ;         | ;                             |                                    |
+| 310 | 49:32    | IDENTIFIER     | id        | i                             |                                    |
+| 311 | 49:33    | ARITH_OP       | ++        | ++                            |                                    |
+| 312 | 49:35    | DELIMITER      | )         | )                             |                                    |
+| 313 | 49:37    | DELIMITER      | {         | {                             |                                    |
+| 314 | 50:13    | KEYWORD        | IF        | IF                            |                                    |
+| 315 | 50:16    | DELIMITER      | (         | (                             |                                    |
+| 316 | 50:17    | IDENTIFIER     | id        | i                             |                                    |
+| 317 | 50:19    | RELATIONAL_OP  | >         | >                             |                                    |
+| 318 | 50:21    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 319 | 50:22    | DELIMITER      | )         | )                             |                                    |
+| 320 | 50:24    | IDENTIFIER     | id        | s                             |                                    |
+| 321 | 50:26    | ASSIGN_OP      | +=        | +=                            |                                    |
+| 322 | 50:29    | TEXT_LITERAL   | str_lit   | ", "                          | TEXT ", "                          |
+| 323 | 50:33    | DELIMITER      | ;         | ;                             |                                    |
+| 324 | 51:13    | IDENTIFIER     | id        | s                             |                                    |
+| 325 | 51:15    | ASSIGN_OP      | +=        | +=                            |                                    |
+| 326 | 51:18    | IDENTIFIER     | id        | v                             |                                    |
+| 327 | 51:19    | DELIMITER      | [         | [                             |                                    |
+| 328 | 51:20    | IDENTIFIER     | id        | i                             |                                    |
+| 329 | 51:21    | DELIMITER      | ]         | ]                             |                                    |
+| 330 | 51:22    | DELIMITER      | ;         | ;                             |                                    |
+| 331 | 52:9     | DELIMITER      | }         | }                             |                                    |
+| 332 | 53:9     | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 333 | 53:14    | IDENTIFIER     | id        | s                             |                                    |
+| 334 | 53:16    | ARITH_OP       | +         | +                             |                                    |
+| 335 | 53:18    | TEXT_LITERAL   | str_lit   | "]"                           | TEXT "]"                           |
+| 336 | 53:21    | DELIMITER      | ;         | ;                             |                                    |
+| 337 | 54:5     | DELIMITER      | }         | }                             |                                    |
+| 338 | 56:5     | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 339 | 56:10    | KEYWORD        | FLAG      | FLAG                          |                                    |
+| 340 | 56:15    | IDENTIFIER     | id        | isPrime                       |                                    |
+| 341 | 56:22    | DELIMITER      | (         | (                             |                                    |
+| 342 | 56:23    | KEYWORD        | NUM       | NUM                           |                                    |
+| 343 | 56:27    | IDENTIFIER     | id        | n                             |                                    |
+| 344 | 56:28    | DELIMITER      | )         | )                             |                                    |
+| 345 | 56:30    | DELIMITER      | {         | {                             |                                    |
+| 346 | 57:9     | KEYWORD        | IF        | IF                            |                                    |
+| 347 | 57:12    | DELIMITER      | (         | (                             |                                    |
+| 348 | 57:13    | IDENTIFIER     | id        | n                             |                                    |
+| 349 | 57:15    | RELATIONAL_OP  | <         | <                             |                                    |
+| 350 | 57:17    | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 351 | 57:18    | DELIMITER      | )         | )                             |                                    |
+| 352 | 57:20    | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 353 | 57:25    | BOOL_LITERAL   | FALSE     | FALSE                         | FLAG FALSE                         |
+| 354 | 57:30    | DELIMITER      | ;         | ;                             |                                    |
+| 355 | 58:9     | KEYWORD        | FOR       | FOR                           |                                    |
+| 356 | 58:13    | DELIMITER      | (         | (                             |                                    |
+| 357 | 58:14    | KEYWORD        | NUM       | NUM                           |                                    |
+| 358 | 58:18    | IDENTIFIER     | id        | d                             |                                    |
+| 359 | 58:20    | ASSIGN_OP      | =         | =                             |                                    |
+| 360 | 58:22    | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 361 | 58:23    | DELIMITER      | ;         | ;                             |                                    |
+| 362 | 58:25    | IDENTIFIER     | id        | d                             |                                    |
+| 363 | 58:27    | ARITH_OP       | *         | *                             |                                    |
+| 364 | 58:29    | IDENTIFIER     | id        | d                             |                                    |
+| 365 | 58:31    | RELATIONAL_OP  | <=        | <=                            |                                    |
+| 366 | 58:34    | IDENTIFIER     | id        | n                             |                                    |
+| 367 | 58:35    | DELIMITER      | ;         | ;                             |                                    |
+| 368 | 58:37    | IDENTIFIER     | id        | d                             |                                    |
+| 369 | 58:38    | ARITH_OP       | ++        | ++                            |                                    |
+| 370 | 58:40    | DELIMITER      | )         | )                             |                                    |
+| 371 | 58:42    | DELIMITER      | {         | {                             |                                    |
+| 372 | 59:13    | KEYWORD        | IF        | IF                            |                                    |
+| 373 | 59:16    | DELIMITER      | (         | (                             |                                    |
+| 374 | 59:17    | IDENTIFIER     | id        | n                             |                                    |
+| 375 | 59:19    | ARITH_OP       | %         | %                             |                                    |
+| 376 | 59:21    | IDENTIFIER     | id        | d                             |                                    |
+| 377 | 59:23    | RELATIONAL_OP  | ==        | ==                            |                                    |
+| 378 | 59:26    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 379 | 59:27    | DELIMITER      | )         | )                             |                                    |
+| 380 | 59:29    | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 381 | 59:34    | BOOL_LITERAL   | FALSE     | FALSE                         | FLAG FALSE                         |
+| 382 | 59:39    | DELIMITER      | ;         | ;                             |                                    |
+| 383 | 60:9     | DELIMITER      | }         | }                             |                                    |
+| 384 | 61:9     | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 385 | 61:14    | BOOL_LITERAL   | TRUE      | TRUE                          | FLAG TRUE                          |
+| 386 | 61:18    | DELIMITER      | ;         | ;                             |                                    |
+| 387 | 62:5     | DELIMITER      | }         | }                             |                                    |
+| 388 | 64:5     | KEYWORD        | FUNC      | FUNC                          |                                    |
+| 389 | 64:10    | KEYWORD        | REAL      | REAL                          |                                    |
+| 390 | 64:15    | IDENTIFIER     | id        | power                         |                                    |
+| 391 | 64:20    | DELIMITER      | (         | (                             |                                    |
+| 392 | 64:21    | KEYWORD        | REAL      | REAL                          |                                    |
+| 393 | 64:26    | IDENTIFIER     | id        | base                          |                                    |
+| 394 | 64:30    | DELIMITER      | ,         | ,                             |                                    |
+| 395 | 64:32    | KEYWORD        | NUM       | NUM                           |                                    |
+| 396 | 64:36    | IDENTIFIER     | id        | e                             |                                    |
+| 397 | 64:37    | DELIMITER      | )         | )                             |                                    |
+| 398 | 64:39    | DELIMITER      | {         | {                             |                                    |
+| 399 | 65:9     | KEYWORD        | REAL      | REAL                          |                                    |
+| 400 | 65:14    | IDENTIFIER     | id        | r                             |                                    |
+| 401 | 65:16    | ASSIGN_OP      | =         | =                             |                                    |
+| 402 | 65:18    | REAL_LITERAL   | real_lit  | 1.0                           | REAL 1.0                           |
+| 403 | 65:21    | DELIMITER      | ;         | ;                             |                                    |
+| 404 | 66:9     | KEYWORD        | NUM       | NUM                           |                                    |
+| 405 | 66:13    | IDENTIFIER     | id        | i                             |                                    |
+| 406 | 66:15    | ASSIGN_OP      | =         | =                             |                                    |
+| 407 | 66:17    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 408 | 66:18    | DELIMITER      | ;         | ;                             |                                    |
+| 409 | 67:9     | KEYWORD        | DO        | DO                            |                                    |
+| 410 | 67:12    | DELIMITER      | {         | {                             |                                    |
+| 411 | 68:13    | KEYWORD        | IF        | IF                            |                                    |
+| 412 | 68:16    | DELIMITER      | (         | (                             |                                    |
+| 413 | 68:17    | IDENTIFIER     | id        | e                             |                                    |
+| 414 | 68:19    | RELATIONAL_OP  | ==        | ==                            |                                    |
+| 415 | 68:22    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 416 | 68:23    | DELIMITER      | )         | )                             |                                    |
+| 417 | 68:25    | KEYWORD        | STOP      | STOP                          |                                    |
+| 418 | 68:29    | DELIMITER      | ;         | ;                             |                                    |
+| 419 | 69:13    | IDENTIFIER     | id        | r                             |                                    |
+| 420 | 69:15    | ASSIGN_OP      | *=        | *=                            |                                    |
+| 421 | 69:18    | IDENTIFIER     | id        | base                          |                                    |
+| 422 | 69:22    | DELIMITER      | ;         | ;                             |                                    |
+| 423 | 70:13    | IDENTIFIER     | id        | i                             |                                    |
+| 424 | 70:14    | ARITH_OP       | ++        | ++                            |                                    |
+| 425 | 70:16    | DELIMITER      | ;         | ;                             |                                    |
+| 426 | 71:9     | DELIMITER      | }         | }                             |                                    |
+| 427 | 71:11    | KEYWORD        | WHILE     | WHILE                         |                                    |
+| 428 | 71:17    | DELIMITER      | (         | (                             |                                    |
+| 429 | 71:18    | IDENTIFIER     | id        | i                             |                                    |
+| 430 | 71:20    | RELATIONAL_OP  | <         | <                             |                                    |
+| 431 | 71:22    | IDENTIFIER     | id        | e                             |                                    |
+| 432 | 71:23    | DELIMITER      | )         | )                             |                                    |
+| 433 | 71:24    | DELIMITER      | ;         | ;                             |                                    |
+| 434 | 72:9     | KEYWORD        | GIVE      | GIVE                          |                                    |
+| 435 | 72:14    | IDENTIFIER     | id        | r                             |                                    |
+| 436 | 72:15    | DELIMITER      | ;         | ;                             |                                    |
+| 437 | 73:5     | DELIMITER      | }         | }                             |                                    |
+| 438 | 75:5     | KEYWORD        | MAIN      | MAIN                          |                                    |
+| 439 | 75:10    | DELIMITER      | {         | {                             |                                    |
+| 440 | 76:9     | KEYWORD        | NUM       | NUM                           |                                    |
+| 441 | 76:13    | IDENTIFIER     | id        | data                          |                                    |
+| 442 | 76:17    | DELIMITER      | [         | [                             |                                    |
+| 443 | 76:18    | NUM_LITERAL    | num_lit   | 8                             | NUM 8                              |
+| 444 | 76:19    | DELIMITER      | ]         | ]                             |                                    |
+| 445 | 76:21    | ASSIGN_OP      | =         | =                             |                                    |
+| 446 | 76:23    | DELIMITER      | {         | {                             |                                    |
+| 447 | 76:24    | NUM_LITERAL    | num_lit   | 42                            | NUM 42                             |
+| 448 | 76:26    | DELIMITER      | ,         | ,                             |                                    |
+| 449 | 76:28    | NUM_LITERAL    | num_lit   | 7                             | NUM 7                              |
+| 450 | 76:29    | DELIMITER      | ,         | ,                             |                                    |
+| 451 | 76:31    | NUM_LITERAL    | num_lit   | 19                            | NUM 19                             |
+| 452 | 76:33    | DELIMITER      | ,         | ,                             |                                    |
+| 453 | 76:35    | NUM_LITERAL    | num_lit   | 3                             | NUM 3                              |
+| 454 | 76:36    | DELIMITER      | ,         | ,                             |                                    |
+| 455 | 76:38    | NUM_LITERAL    | num_lit   | 88                            | NUM 88                             |
+| 456 | 76:40    | DELIMITER      | ,         | ,                             |                                    |
+| 457 | 76:42    | NUM_LITERAL    | num_lit   | 21                            | NUM 21                             |
+| 458 | 76:44    | DELIMITER      | ,         | ,                             |                                    |
+| 459 | 76:46    | NUM_LITERAL    | num_lit   | 5                             | NUM 5                              |
+| 460 | 76:47    | DELIMITER      | ,         | ,                             |                                    |
+| 461 | 76:49    | NUM_LITERAL    | num_lit   | 64                            | NUM 64                             |
+| 462 | 76:51    | DELIMITER      | }         | }                             |                                    |
+| 463 | 76:52    | DELIMITER      | ;         | ;                             |                                    |
+| 464 | 77:9     | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 465 | 77:13    | DELIMITER      | (         | (                             |                                    |
+| 466 | 77:14    | TEXT_LITERAL   | str_lit   | "before: "                    | TEXT "before: "                    |
+| 467 | 77:24    | DELIMITER      | ,         | ,                             |                                    |
+| 468 | 77:26    | IDENTIFIER     | id        | join                          |                                    |
+| 469 | 77:30    | DELIMITER      | (         | (                             |                                    |
+| 470 | 77:31    | IDENTIFIER     | id        | data                          |                                    |
+| 471 | 77:35    | DELIMITER      | ,         | ,                             |                                    |
+| 472 | 77:37    | NUM_LITERAL    | num_lit   | 8                             | NUM 8                              |
+| 473 | 77:38    | DELIMITER      | )         | )                             |                                    |
+| 474 | 77:39    | DELIMITER      | )         | )                             |                                    |
+| 475 | 77:40    | DELIMITER      | ;         | ;                             |                                    |
+| 476 | 78:9     | IDENTIFIER     | id        | bubbleSort                    |                                    |
+| 477 | 78:19    | DELIMITER      | (         | (                             |                                    |
+| 478 | 78:20    | IDENTIFIER     | id        | data                          |                                    |
+| 479 | 78:24    | DELIMITER      | ,         | ,                             |                                    |
+| 480 | 78:26    | NUM_LITERAL    | num_lit   | 8                             | NUM 8                              |
+| 481 | 78:27    | DELIMITER      | )         | )                             |                                    |
+| 482 | 78:28    | DELIMITER      | ;         | ;                             |                                    |
+| 483 | 79:9     | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 484 | 79:13    | DELIMITER      | (         | (                             |                                    |
+| 485 | 79:14    | TEXT_LITERAL   | str_lit   | "after:  "                    | TEXT "after:  "                    |
+| 486 | 79:24    | DELIMITER      | ,         | ,                             |                                    |
+| 487 | 79:26    | IDENTIFIER     | id        | join                          |                                    |
+| 488 | 79:30    | DELIMITER      | (         | (                             |                                    |
+| 489 | 79:31    | IDENTIFIER     | id        | data                          |                                    |
+| 490 | 79:35    | DELIMITER      | ,         | ,                             |                                    |
+| 491 | 79:37    | NUM_LITERAL    | num_lit   | 8                             | NUM 8                              |
+| 492 | 79:38    | DELIMITER      | )         | )                             |                                    |
+| 493 | 79:39    | DELIMITER      | )         | )                             |                                    |
+| 494 | 79:40    | DELIMITER      | ;         | ;                             |                                    |
+| 495 | 80:9     | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 496 | 80:13    | DELIMITER      | (         | (                             |                                    |
+| 497 | 80:14    | TEXT_LITERAL   | str_lit   | "index of 21 = "              | TEXT "index of 21 = "              |
+| 498 | 80:30    | DELIMITER      | ,         | ,                             |                                    |
+| 499 | 80:32    | IDENTIFIER     | id        | binarySearch                  |                                    |
+| 500 | 80:44    | DELIMITER      | (         | (                             |                                    |
+| 501 | 80:45    | IDENTIFIER     | id        | data                          |                                    |
+| 502 | 80:49    | DELIMITER      | ,         | ,                             |                                    |
+| 503 | 80:51    | NUM_LITERAL    | num_lit   | 8                             | NUM 8                              |
+| 504 | 80:52    | DELIMITER      | ,         | ,                             |                                    |
+| 505 | 80:54    | NUM_LITERAL    | num_lit   | 21                            | NUM 21                             |
+| 506 | 80:56    | DELIMITER      | )         | )                             |                                    |
+| 507 | 80:57    | DELIMITER      | ,         | ,                             |                                    |
+| 508 | 80:59    | TEXT_LITERAL   | str_lit   | ", index of 50 = "            | TEXT ", index of 50 = "            |
+| 509 | 80:77    | DELIMITER      | ,         | ,                             |                                    |
+| 510 | 80:79    | IDENTIFIER     | id        | binarySearch                  |                                    |
+| 511 | 80:91    | DELIMITER      | (         | (                             |                                    |
+| 512 | 80:92    | IDENTIFIER     | id        | data                          |                                    |
+| 513 | 80:96    | DELIMITER      | ,         | ,                             |                                    |
+| 514 | 80:98    | NUM_LITERAL    | num_lit   | 8                             | NUM 8                              |
+| 515 | 80:99    | DELIMITER      | ,         | ,                             |                                    |
+| 516 | 80:101   | NUM_LITERAL    | num_lit   | 50                            | NUM 50                             |
+| 517 | 80:103   | DELIMITER      | )         | )                             |                                    |
+| 518 | 80:104   | DELIMITER      | )         | )                             |                                    |
+| 519 | 80:105   | DELIMITER      | ;         | ;                             |                                    |
+| 520 | 82:9     | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 521 | 82:13    | DELIMITER      | (         | (                             |                                    |
+| 522 | 82:14    | TEXT_LITERAL   | str_lit   | "fib(15) = "                  | TEXT "fib(15) = "                  |
+| 523 | 82:26    | DELIMITER      | ,         | ,                             |                                    |
+| 524 | 82:28    | IDENTIFIER     | id        | fib                           |                                    |
+| 525 | 82:31    | DELIMITER      | (         | (                             |                                    |
+| 526 | 82:32    | NUM_LITERAL    | num_lit   | 15                            | NUM 15                             |
+| 527 | 82:34    | DELIMITER      | )         | )                             |                                    |
+| 528 | 82:35    | DELIMITER      | ,         | ,                             |                                    |
+| 529 | 82:37    | TEXT_LITERAL   | str_lit   | " using "                     | TEXT " using "                     |
+| 530 | 82:46    | DELIMITER      | ,         | ,                             |                                    |
+| 531 | 82:48    | IDENTIFIER     | id        | calls                         |                                    |
+| 532 | 82:53    | DELIMITER      | ,         | ,                             |                                    |
+| 533 | 82:55    | TEXT_LITERAL   | str_lit   | " calls"                      | TEXT " calls"                      |
+| 534 | 82:63    | DELIMITER      | )         | )                             |                                    |
+| 535 | 82:64    | DELIMITER      | ;         | ;                             |                                    |
+| 536 | 83:9     | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 537 | 83:13    | DELIMITER      | (         | (                             |                                    |
+| 538 | 83:14    | TEXT_LITERAL   | str_lit   | "gcd(84, 36) = "              | TEXT "gcd(84, 36) = "              |
+| 539 | 83:30    | DELIMITER      | ,         | ,                             |                                    |
+| 540 | 83:32    | IDENTIFIER     | id        | gcd                           |                                    |
+| 541 | 83:35    | DELIMITER      | (         | (                             |                                    |
+| 542 | 83:36    | NUM_LITERAL    | num_lit   | 84                            | NUM 84                             |
+| 543 | 83:38    | DELIMITER      | ,         | ,                             |                                    |
+| 544 | 83:40    | NUM_LITERAL    | num_lit   | 36                            | NUM 36                             |
+| 545 | 83:42    | DELIMITER      | )         | )                             |                                    |
+| 546 | 83:43    | DELIMITER      | )         | )                             |                                    |
+| 547 | 83:44    | DELIMITER      | ;         | ;                             |                                    |
+| 548 | 85:9     | KEYWORD        | TEXT      | TEXT                          |                                    |
+| 549 | 85:14    | IDENTIFIER     | id        | primes                        |                                    |
+| 550 | 85:21    | ASSIGN_OP      | =         | =                             |                                    |
+| 551 | 85:23    | TEXT_LITERAL   | str_lit   | ""                            | TEXT ""                            |
+| 552 | 85:25    | DELIMITER      | ;         | ;                             |                                    |
+| 553 | 86:9     | KEYWORD        | NUM       | NUM                           |                                    |
+| 554 | 86:13    | IDENTIFIER     | id        | count                         |                                    |
+| 555 | 86:19    | ASSIGN_OP      | =         | =                             |                                    |
+| 556 | 86:21    | NUM_LITERAL    | num_lit   | 0                             | NUM 0                              |
+| 557 | 86:22    | DELIMITER      | ;         | ;                             |                                    |
+| 558 | 87:9     | KEYWORD        | FOR       | FOR                           |                                    |
+| 559 | 87:13    | DELIMITER      | (         | (                             |                                    |
+| 560 | 87:14    | KEYWORD        | NUM       | NUM                           |                                    |
+| 561 | 87:18    | IDENTIFIER     | id        | n                             |                                    |
+| 562 | 87:20    | ASSIGN_OP      | =         | =                             |                                    |
+| 563 | 87:22    | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 564 | 87:23    | DELIMITER      | ;         | ;                             |                                    |
+| 565 | 87:25    | IDENTIFIER     | id        | count                         |                                    |
+| 566 | 87:31    | RELATIONAL_OP  | <         | <                             |                                    |
+| 567 | 87:33    | NUM_LITERAL    | num_lit   | 10                            | NUM 10                             |
+| 568 | 87:35    | DELIMITER      | ;         | ;                             |                                    |
+| 569 | 87:37    | IDENTIFIER     | id        | n                             |                                    |
+| 570 | 87:38    | ARITH_OP       | ++        | ++                            |                                    |
+| 571 | 87:40    | DELIMITER      | )         | )                             |                                    |
+| 572 | 87:42    | DELIMITER      | {         | {                             |                                    |
+| 573 | 88:13    | KEYWORD        | IF        | IF                            |                                    |
+| 574 | 88:16    | DELIMITER      | (         | (                             |                                    |
+| 575 | 88:17    | LOGICAL_OP     | NOT       | NOT                           |                                    |
+| 576 | 88:21    | IDENTIFIER     | id        | isPrime                       |                                    |
+| 577 | 88:28    | DELIMITER      | (         | (                             |                                    |
+| 578 | 88:29    | IDENTIFIER     | id        | n                             |                                    |
+| 579 | 88:30    | DELIMITER      | )         | )                             |                                    |
+| 580 | 88:31    | DELIMITER      | )         | )                             |                                    |
+| 581 | 88:33    | KEYWORD        | SKIP      | SKIP                          |                                    |
+| 582 | 88:37    | DELIMITER      | ;         | ;                             |                                    |
+| 583 | 89:13    | IDENTIFIER     | id        | primes                        |                                    |
+| 584 | 89:20    | ASSIGN_OP      | =         | =                             |                                    |
+| 585 | 89:22    | IDENTIFIER     | id        | primes                        |                                    |
+| 586 | 89:29    | ARITH_OP       | +         | +                             |                                    |
+| 587 | 89:31    | IDENTIFIER     | id        | n                             |                                    |
+| 588 | 89:33    | ARITH_OP       | +         | +                             |                                    |
+| 589 | 89:35    | TEXT_LITERAL   | str_lit   | " "                           | TEXT " "                           |
+| 590 | 89:38    | DELIMITER      | ;         | ;                             |                                    |
+| 591 | 90:13    | IDENTIFIER     | id        | count                         |                                    |
+| 592 | 90:18    | ARITH_OP       | ++        | ++                            |                                    |
+| 593 | 90:20    | DELIMITER      | ;         | ;                             |                                    |
+| 594 | 91:9     | DELIMITER      | }         | }                             |                                    |
+| 595 | 92:9     | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 596 | 92:13    | DELIMITER      | (         | (                             |                                    |
+| 597 | 92:14    | TEXT_LITERAL   | str_lit   | "first 10 primes: "           | TEXT "first 10 primes: "           |
+| 598 | 92:33    | DELIMITER      | ,         | ,                             |                                    |
+| 599 | 92:35    | IDENTIFIER     | id        | primes                        |                                    |
+| 600 | 92:41    | DELIMITER      | )         | )                             |                                    |
+| 601 | 92:42    | DELIMITER      | ;         | ;                             |                                    |
+| 602 | 95:9     | KEYWORD        | FOR       | FOR                           |                                    |
+| 603 | 95:13    | DELIMITER      | (         | (                             |                                    |
+| 604 | 95:14    | KEYWORD        | NUM       | NUM                           |                                    |
+| 605 | 95:18    | IDENTIFIER     | id        | r                             |                                    |
+| 606 | 95:20    | ASSIGN_OP      | =         | =                             |                                    |
+| 607 | 95:22    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 608 | 95:23    | DELIMITER      | ;         | ;                             |                                    |
+| 609 | 95:25    | IDENTIFIER     | id        | r                             |                                    |
+| 610 | 95:27    | RELATIONAL_OP  | <=        | <=                            |                                    |
+| 611 | 95:30    | NUM_LITERAL    | num_lit   | 4                             | NUM 4                              |
+| 612 | 95:31    | DELIMITER      | ;         | ;                             |                                    |
+| 613 | 95:33    | IDENTIFIER     | id        | r                             |                                    |
+| 614 | 95:34    | ARITH_OP       | ++        | ++                            |                                    |
+| 615 | 95:36    | DELIMITER      | )         | )                             |                                    |
+| 616 | 95:38    | DELIMITER      | {         | {                             |                                    |
+| 617 | 96:13    | KEYWORD        | TEXT      | TEXT                          |                                    |
+| 618 | 96:18    | IDENTIFIER     | id        | row                           |                                    |
+| 619 | 96:22    | ASSIGN_OP      | =         | =                             |                                    |
+| 620 | 96:24    | TEXT_LITERAL   | str_lit   | ""                            | TEXT ""                            |
+| 621 | 96:26    | DELIMITER      | ;         | ;                             |                                    |
+| 622 | 97:13    | KEYWORD        | FOR       | FOR                           |                                    |
+| 623 | 97:17    | DELIMITER      | (         | (                             |                                    |
+| 624 | 97:18    | KEYWORD        | NUM       | NUM                           |                                    |
+| 625 | 97:22    | IDENTIFIER     | id        | c                             |                                    |
+| 626 | 97:24    | ASSIGN_OP      | =         | =                             |                                    |
+| 627 | 97:26    | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 628 | 97:27    | DELIMITER      | ;         | ;                             |                                    |
+| 629 | 97:29    | IDENTIFIER     | id        | c                             |                                    |
+| 630 | 97:31    | RELATIONAL_OP  | <=        | <=                            |                                    |
+| 631 | 97:34    | NUM_LITERAL    | num_lit   | 10                            | NUM 10                             |
+| 632 | 97:36    | DELIMITER      | ;         | ;                             |                                    |
+| 633 | 97:38    | IDENTIFIER     | id        | c                             |                                    |
+| 634 | 97:39    | ARITH_OP       | ++        | ++                            |                                    |
+| 635 | 97:41    | DELIMITER      | )         | )                             |                                    |
+| 636 | 97:43    | DELIMITER      | {         | {                             |                                    |
+| 637 | 98:17    | KEYWORD        | IF        | IF                            |                                    |
+| 638 | 98:20    | DELIMITER      | (         | (                             |                                    |
+| 639 | 98:21    | IDENTIFIER     | id        | c                             |                                    |
+| 640 | 98:23    | RELATIONAL_OP  | >         | >                             |                                    |
+| 641 | 98:25    | IDENTIFIER     | id        | r                             |                                    |
+| 642 | 98:27    | ARITH_OP       | *         | *                             |                                    |
+| 643 | 98:29    | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 644 | 98:30    | DELIMITER      | )         | )                             |                                    |
+| 645 | 98:32    | KEYWORD        | STOP      | STOP                          |                                    |
+| 646 | 98:36    | DELIMITER      | ;         | ;                             |                                    |
+| 647 | 99:17    | IDENTIFIER     | id        | row                           |                                    |
+| 648 | 99:21    | ASSIGN_OP      | =         | =                             |                                    |
+| 649 | 99:23    | IDENTIFIER     | id        | row                           |                                    |
+| 650 | 99:27    | ARITH_OP       | +         | +                             |                                    |
+| 651 | 99:29    | DELIMITER      | (         | (                             |                                    |
+| 652 | 99:30    | IDENTIFIER     | id        | r                             |                                    |
+| 653 | 99:32    | ARITH_OP       | *         | *                             |                                    |
+| 654 | 99:34    | IDENTIFIER     | id        | c                             |                                    |
+| 655 | 99:35    | DELIMITER      | )         | )                             |                                    |
+| 656 | 99:37    | ARITH_OP       | +         | +                             |                                    |
+| 657 | 99:39    | TEXT_LITERAL   | str_lit   | "\t"                          | TEXT "\t"                          |
+| 658 | 99:43    | DELIMITER      | ;         | ;                             |                                    |
+| 659 | 100:13   | DELIMITER      | }         | }                             |                                    |
+| 660 | 101:13   | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 661 | 101:17   | DELIMITER      | (         | (                             |                                    |
+| 662 | 101:18   | IDENTIFIER     | id        | row                           |                                    |
+| 663 | 101:21   | DELIMITER      | )         | )                             |                                    |
+| 664 | 101:22   | DELIMITER      | ;         | ;                             |                                    |
+| 665 | 102:9    | DELIMITER      | }         | }                             |                                    |
+| 666 | 105:9    | KEYWORD        | FOR       | FOR                           |                                    |
+| 667 | 105:13   | DELIMITER      | (         | (                             |                                    |
+| 668 | 105:14   | KEYWORD        | NUM       | NUM                           |                                    |
+| 669 | 105:18   | IDENTIFIER     | id        | k                             |                                    |
+| 670 | 105:20   | ASSIGN_OP      | =         | =                             |                                    |
+| 671 | 105:22   | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 672 | 105:23   | DELIMITER      | ;         | ;                             |                                    |
+| 673 | 105:25   | IDENTIFIER     | id        | k                             |                                    |
+| 674 | 105:27   | RELATIONAL_OP  | <=        | <=                            |                                    |
+| 675 | 105:30   | NUM_LITERAL    | num_lit   | 4                             | NUM 4                              |
+| 676 | 105:31   | DELIMITER      | ;         | ;                             |                                    |
+| 677 | 105:33   | IDENTIFIER     | id        | k                             |                                    |
+| 678 | 105:34   | ARITH_OP       | ++        | ++                            |                                    |
+| 679 | 105:36   | DELIMITER      | )         | )                             |                                    |
+| 680 | 105:38   | DELIMITER      | {         | {                             |                                    |
+| 681 | 106:13   | KEYWORD        | TEXT      | TEXT                          |                                    |
+| 682 | 106:18   | IDENTIFIER     | id        | msg                           |                                    |
+| 683 | 106:22   | ASSIGN_OP      | =         | =                             |                                    |
+| 684 | 106:24   | TEXT_LITERAL   | str_lit   | ""                            | TEXT ""                            |
+| 685 | 106:26   | DELIMITER      | ;         | ;                             |                                    |
+| 686 | 107:13   | KEYWORD        | CHOOSE    | CHOOSE                        |                                    |
+| 687 | 107:20   | DELIMITER      | (         | (                             |                                    |
+| 688 | 107:21   | IDENTIFIER     | id        | k                             |                                    |
+| 689 | 107:22   | DELIMITER      | )         | )                             |                                    |
+| 690 | 107:24   | DELIMITER      | {         | {                             |                                    |
+| 691 | 108:17   | KEYWORD        | OPTION    | OPTION                        |                                    |
+| 692 | 108:24   | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 693 | 108:25   | DELIMITER      | :         | :                             |                                    |
+| 694 | 108:27   | IDENTIFIER     | id        | msg                           |                                    |
+| 695 | 108:31   | ASSIGN_OP      | =         | =                             |                                    |
+| 696 | 108:33   | TEXT_LITERAL   | str_lit   | "one"                         | TEXT "one"                         |
+| 697 | 108:38   | DELIMITER      | ;         | ;                             |                                    |
+| 698 | 108:40   | KEYWORD        | STOP      | STOP                          |                                    |
+| 699 | 108:44   | DELIMITER      | ;         | ;                             |                                    |
+| 700 | 109:17   | KEYWORD        | OPTION    | OPTION                        |                                    |
+| 701 | 109:24   | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 702 | 109:25   | DELIMITER      | :         | :                             |                                    |
+| 703 | 109:27   | IDENTIFIER     | id        | msg                           |                                    |
+| 704 | 109:31   | ASSIGN_OP      | =         | =                             |                                    |
+| 705 | 109:33   | TEXT_LITERAL   | str_lit   | "two+"                        | TEXT "two+"                        |
+| 706 | 109:39   | DELIMITER      | ;         | ;                             |                                    |
+| 707 | 110:17   | KEYWORD        | OPTION    | OPTION                        |                                    |
+| 708 | 110:24   | NUM_LITERAL    | num_lit   | 3                             | NUM 3                              |
+| 709 | 110:25   | DELIMITER      | :         | :                             |                                    |
+| 710 | 110:27   | IDENTIFIER     | id        | msg                           |                                    |
+| 711 | 110:31   | ASSIGN_OP      | =         | =                             |                                    |
+| 712 | 110:33   | IDENTIFIER     | id        | msg                           |                                    |
+| 713 | 110:37   | ARITH_OP       | +         | +                             |                                    |
+| 714 | 110:39   | TEXT_LITERAL   | str_lit   | "three"                       | TEXT "three"                       |
+| 715 | 110:46   | DELIMITER      | ;         | ;                             |                                    |
+| 716 | 110:48   | KEYWORD        | STOP      | STOP                          |                                    |
+| 717 | 110:52   | DELIMITER      | ;         | ;                             |                                    |
+| 718 | 111:17   | KEYWORD        | OTHERWISE | OTHERWISE                     |                                    |
+| 719 | 111:26   | DELIMITER      | :         | :                             |                                    |
+| 720 | 111:28   | IDENTIFIER     | id        | msg                           |                                    |
+| 721 | 111:32   | ASSIGN_OP      | =         | =                             |                                    |
+| 722 | 111:34   | TEXT_LITERAL   | str_lit   | "many"                        | TEXT "many"                        |
+| 723 | 111:40   | DELIMITER      | ;         | ;                             |                                    |
+| 724 | 112:13   | DELIMITER      | }         | }                             |                                    |
+| 725 | 113:13   | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 726 | 113:17   | DELIMITER      | (         | (                             |                                    |
+| 727 | 113:18   | IDENTIFIER     | id        | k                             |                                    |
+| 728 | 113:19   | DELIMITER      | ,         | ,                             |                                    |
+| 729 | 113:21   | TEXT_LITERAL   | str_lit   | " -> "                        | TEXT " -> "                        |
+| 730 | 113:27   | DELIMITER      | ,         | ,                             |                                    |
+| 731 | 113:29   | IDENTIFIER     | id        | msg                           |                                    |
+| 732 | 113:32   | DELIMITER      | )         | )                             |                                    |
+| 733 | 113:33   | DELIMITER      | ;         | ;                             |                                    |
+| 734 | 114:9    | DELIMITER      | }         | }                             |                                    |
+| 735 | 117:9    | KEYWORD        | LETTER    | LETTER                        |                                    |
+| 736 | 117:16   | IDENTIFIER     | id        | ch                            |                                    |
+| 737 | 117:19   | ASSIGN_OP      | =         | =                             |                                    |
+| 738 | 117:21   | LETTER_LITERAL | char_lit  | 'A'                           | LETTER 'A'                         |
+| 739 | 117:24   | DELIMITER      | ;         | ;                             |                                    |
+| 740 | 118:9    | KEYWORD        | TEXT      | TEXT                          |                                    |
+| 741 | 118:14   | IDENTIFIER     | id        | abc                           |                                    |
+| 742 | 118:18   | ASSIGN_OP      | =         | =                             |                                    |
+| 743 | 118:20   | TEXT_LITERAL   | str_lit   | ""                            | TEXT ""                            |
+| 744 | 118:22   | DELIMITER      | ;         | ;                             |                                    |
+| 745 | 119:9    | KEYWORD        | WHILE     | WHILE                         |                                    |
+| 746 | 119:15   | DELIMITER      | (         | (                             |                                    |
+| 747 | 119:16   | IDENTIFIER     | id        | ch                            |                                    |
+| 748 | 119:19   | RELATIONAL_OP  | <=        | <=                            |                                    |
+| 749 | 119:22   | LETTER_LITERAL | char_lit  | 'E'                           | LETTER 'E'                         |
+| 750 | 119:25   | DELIMITER      | )         | )                             |                                    |
+| 751 | 119:27   | DELIMITER      | {         | {                             |                                    |
+| 752 | 120:13   | IDENTIFIER     | id        | abc                           |                                    |
+| 753 | 120:17   | ASSIGN_OP      | =         | =                             |                                    |
+| 754 | 120:19   | IDENTIFIER     | id        | abc                           |                                    |
+| 755 | 120:23   | ARITH_OP       | +         | +                             |                                    |
+| 756 | 120:25   | IDENTIFIER     | id        | ch                            |                                    |
+| 757 | 120:27   | DELIMITER      | ;         | ;                             |                                    |
+| 758 | 121:13   | IDENTIFIER     | id        | ch                            |                                    |
+| 759 | 121:16   | ASSIGN_OP      | =         | =                             |                                    |
+| 760 | 121:18   | KEYWORD        | LETTER    | LETTER                        |                                    |
+| 761 | 121:24   | DELIMITER      | (         | (                             |                                    |
+| 762 | 121:25   | IDENTIFIER     | id        | ch                            |                                    |
+| 763 | 121:28   | ARITH_OP       | +         | +                             |                                    |
+| 764 | 121:30   | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 765 | 121:31   | DELIMITER      | )         | )                             |                                    |
+| 766 | 121:32   | DELIMITER      | ;         | ;                             |                                    |
+| 767 | 122:9    | DELIMITER      | }         | }                             |                                    |
+| 768 | 123:9    | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 769 | 123:13   | DELIMITER      | (         | (                             |                                    |
+| 770 | 123:14   | TEXT_LITERAL   | str_lit   | "letters: "                   | TEXT "letters: "                   |
+| 771 | 123:25   | DELIMITER      | ,         | ,                             |                                    |
+| 772 | 123:27   | IDENTIFIER     | id        | abc                           |                                    |
+| 773 | 123:30   | DELIMITER      | ,         | ,                             |                                    |
+| 774 | 123:32   | TEXT_LITERAL   | str_lit   | ", code of 'Z' = "            | TEXT ", code of 'Z' = "            |
+| 775 | 123:50   | DELIMITER      | ,         | ,                             |                                    |
+| 776 | 123:52   | KEYWORD        | NUM       | NUM                           |                                    |
+| 777 | 123:55   | DELIMITER      | (         | (                             |                                    |
+| 778 | 123:56   | LETTER_LITERAL | char_lit  | 'Z'                           | LETTER 'Z'                         |
+| 779 | 123:59   | DELIMITER      | )         | )                             |                                    |
+| 780 | 123:60   | DELIMITER      | )         | )                             |                                    |
+| 781 | 123:61   | DELIMITER      | ;         | ;                             |                                    |
+| 782 | 126:9    | KEYWORD        | NUM       | NUM                           |                                    |
+| 783 | 126:13   | IDENTIFIER     | id        | x                             |                                    |
+| 784 | 126:15   | ASSIGN_OP      | =         | =                             |                                    |
+| 785 | 126:17   | NUM_LITERAL    | num_lit   | 1                             | NUM 1                              |
+| 786 | 126:18   | DELIMITER      | ;         | ;                             |                                    |
+| 787 | 127:9    | DELIMITER      | {         | {                             |                                    |
+| 788 | 128:13   | KEYWORD        | NUM       | NUM                           |                                    |
+| 789 | 128:17   | IDENTIFIER     | id        | x                             |                                    |
+| 790 | 128:19   | ASSIGN_OP      | =         | =                             |                                    |
+| 791 | 128:21   | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 792 | 128:22   | DELIMITER      | ;         | ;                             |                                    |
+| 793 | 129:13   | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 794 | 129:17   | DELIMITER      | (         | (                             |                                    |
+| 795 | 129:18   | TEXT_LITERAL   | str_lit   | "inner x = "                  | TEXT "inner x = "                  |
+| 796 | 129:30   | DELIMITER      | ,         | ,                             |                                    |
+| 797 | 129:32   | IDENTIFIER     | id        | x                             |                                    |
+| 798 | 129:33   | DELIMITER      | )         | )                             |                                    |
+| 799 | 129:34   | DELIMITER      | ;         | ;                             |                                    |
+| 800 | 130:9    | DELIMITER      | }         | }                             |                                    |
+| 801 | 131:9    | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 802 | 131:13   | DELIMITER      | (         | (                             |                                    |
+| 803 | 131:14   | TEXT_LITERAL   | str_lit   | "outer x = "                  | TEXT "outer x = "                  |
+| 804 | 131:26   | DELIMITER      | ,         | ,                             |                                    |
+| 805 | 131:28   | IDENTIFIER     | id        | x                             |                                    |
+| 806 | 131:29   | DELIMITER      | )         | )                             |                                    |
+| 807 | 131:30   | DELIMITER      | ;         | ;                             |                                    |
+| 808 | 133:9    | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 809 | 133:13   | DELIMITER      | (         | (                             |                                    |
+| 810 | 133:14   | TEXT_LITERAL   | str_lit   | "2.5^3 = "                    | TEXT "2.5^3 = "                    |
+| 811 | 133:24   | DELIMITER      | ,         | ,                             |                                    |
+| 812 | 133:26   | IDENTIFIER     | id        | power                         |                                    |
+| 813 | 133:31   | DELIMITER      | (         | (                             |                                    |
+| 814 | 133:32   | REAL_LITERAL   | real_lit  | 2.5                           | REAL 2.5                           |
+| 815 | 133:35   | DELIMITER      | ,         | ,                             |                                    |
+| 816 | 133:37   | NUM_LITERAL    | num_lit   | 3                             | NUM 3                              |
+| 817 | 133:38   | DELIMITER      | )         | )                             |                                    |
+| 818 | 133:39   | DELIMITER      | ,         | ,                             |                                    |
+| 819 | 133:41   | TEXT_LITERAL   | str_lit   | ", 7/2 = "                    | TEXT ", 7/2 = "                    |
+| 820 | 133:51   | DELIMITER      | ,         | ,                             |                                    |
+| 821 | 133:53   | NUM_LITERAL    | num_lit   | 7                             | NUM 7                              |
+| 822 | 133:55   | ARITH_OP       | /         | /                             |                                    |
+| 823 | 133:57   | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 824 | 133:58   | DELIMITER      | ,         | ,                             |                                    |
+| 825 | 133:60   | TEXT_LITERAL   | str_lit   | ", 7.0/2 = "                  | TEXT ", 7.0/2 = "                  |
+| 826 | 133:72   | DELIMITER      | ,         | ,                             |                                    |
+| 827 | 133:74   | REAL_LITERAL   | real_lit  | 7.0                           | REAL 7.0                           |
+| 828 | 133:78   | ARITH_OP       | /         | /                             |                                    |
+| 829 | 133:80   | NUM_LITERAL    | num_lit   | 2                             | NUM 2                              |
+| 830 | 133:81   | DELIMITER      | ,         | ,                             |                                    |
+| 831 | 133:83   | TEXT_LITERAL   | str_lit   | ", -7 % 3 = "                 | TEXT ", -7 % 3 = "                 |
+| 832 | 133:96   | DELIMITER      | ,         | ,                             |                                    |
+| 833 | 133:98   | ARITH_OP       | -         | -                             |                                    |
+| 834 | 133:99   | NUM_LITERAL    | num_lit   | 7                             | NUM 7                              |
+| 835 | 133:101  | ARITH_OP       | %         | %                             |                                    |
+| 836 | 133:103  | NUM_LITERAL    | num_lit   | 3                             | NUM 3                              |
+| 837 | 133:104  | DELIMITER      | )         | )                             |                                    |
+| 838 | 133:105  | DELIMITER      | ;         | ;                             |                                    |
+| 839 | 134:9    | KEYWORD        | FLAG      | FLAG                          |                                    |
+| 840 | 134:14   | IDENTIFIER     | id        | p                             |                                    |
+| 841 | 134:16   | ASSIGN_OP      | =         | =                             |                                    |
+| 842 | 134:18   | IDENTIFIER     | id        | isPrime                       |                                    |
+| 843 | 134:25   | DELIMITER      | (         | (                             |                                    |
+| 844 | 134:26   | NUM_LITERAL    | num_lit   | 97                            | NUM 97                             |
+| 845 | 134:28   | DELIMITER      | )         | )                             |                                    |
+| 846 | 134:30   | LOGICAL_OP     | AND       | AND                           |                                    |
+| 847 | 134:34   | LOGICAL_OP     | NOT       | NOT                           |                                    |
+| 848 | 134:38   | IDENTIFIER     | id        | isPrime                       |                                    |
+| 849 | 134:45   | DELIMITER      | (         | (                             |                                    |
+| 850 | 134:46   | NUM_LITERAL    | num_lit   | 91                            | NUM 91                             |
+| 851 | 134:48   | DELIMITER      | )         | )                             |                                    |
+| 852 | 134:49   | DELIMITER      | ;         | ;                             |                                    |
+| 853 | 135:9    | KEYWORD        | SHOW      | SHOW                          |                                    |
+| 854 | 135:13   | DELIMITER      | (         | (                             |                                    |
+| 855 | 135:14   | TEXT_LITERAL   | str_lit   | "97 prime and 91 not prime: " | TEXT "97 prime and 91 not prime: " |
+| 856 | 135:43   | DELIMITER      | ,         | ,                             |                                    |
+| 857 | 135:45   | IDENTIFIER     | id        | p                             |                                    |
+| 858 | 135:46   | DELIMITER      | )         | )                             |                                    |
+| 859 | 135:47   | DELIMITER      | ;         | ;                             |                                    |
+| 860 | 136:5    | DELIMITER      | }         | }                             |                                    |
+| 861 | 137:1    | DELIMITER      | }         | }                             |                                    |
++-----+----------+----------------+-----------+-------------------------------+------------------------------------+
+
+  Token counts:  ARITH_OP=43  ASSIGN_OP=46  BOOL_LITERAL=5  DELIMITER=338  EOF=1  IDENTIFIER=181  KEYWORD=117  LETTER_LITERAL=3  LOGICAL_OP=4  NUM_LITERAL=68  REAL_LITERAL=3  RELATIONAL_OP=21  TEXT_LITERAL=32
+
+--- 2.5 Identifier table (lexemes recognised as identifiers, not keywords) --
++--------------+-------------+-------------------------------------------------+
+| identifier   | occurrences | lines                                           |
++--------------+-------------+-------------------------------------------------+
+| Algorithms   | 1           | 2                                               |
+| a            | 4           | 12,14,15,18                                     |
+| abc          | 4           | 118,120,123                                     |
+| b            | 5           | 12,13,14,15,16                                  |
+| base         | 2           | 64,69                                           |
+| binarySearch | 3           | 36,80                                           |
+| bubbleSort   | 2           | 21,78                                           |
+| c            | 5           | 97,98,99                                        |
+| calls        | 3           | 4,7,82                                          |
+| ch           | 5           | 117,119,120,121                                 |
+| count        | 3           | 86,87,90                                        |
+| d            | 5           | 58,59                                           |
+| data         | 6           | 76,77,78,79,80                                  |
+| e            | 3           | 64,68,71                                        |
+| fib          | 4           | 6,9,82                                          |
+| gcd          | 2           | 12,83                                           |
+| hi           | 4           | 37,38,39,42                                     |
+| i            | 12          | 22,24,49,50,51,66,70,71                         |
+| isPrime      | 4           | 56,88,134                                       |
+| j            | 9           | 24,25,26,27,28                                  |
+| join         | 3           | 47,77,79                                        |
+| k            | 5           | 105,107,113                                     |
+| key          | 3           | 36,40,41                                        |
+| lo           | 4           | 37,38,39,41                                     |
+| mid          | 6           | 39,40,41,42                                     |
+| msg          | 7           | 106,108,109,110,111,113                         |
+| n            | 20          | 6,8,9,21,22,24,36,37,47,49,56,57,58,59,87,88,89 |
+| p            | 2           | 134,135                                         |
+| power        | 2           | 64,133                                          |
+| primes       | 4           | 85,89,92                                        |
+| r            | 8           | 65,69,72,95,98,99                               |
+| row          | 4           | 96,99,101                                       |
+| s            | 4           | 48,50,51,53                                     |
+| swapped      | 3           | 23,29,32                                        |
+| t            | 2           | 14,16                                           |
+| tmp          | 2           | 26,28                                           |
+| v            | 12          | 21,25,26,27,28,36,40,41,47,51                   |
+| x            | 4           | 126,128,129,131                                 |
++--------------+-------------+-------------------------------------------------+
+  Keyword recognition: an identifier lexeme is looked up in the keyword table; e.g. 'SHOW' becomes
+  the reserved token SHOW, while 'show' (lower case) would be an ordinary identifier.
+
+--- 2.6 Lexical errors ------------------------------------------------------
+  none
+  Handled errors: illegal characters, unterminated TEXT/LETTER literals and comments, empty or
+  multi-character LETTER literals, invalid escape sequences, malformed numbers (3. / 1e+),
+  identifiers starting with a digit (9abc), over-long identifiers, NUM literals out of range.
+  Recovery: panic mode - the offending characters are skipped and scanning continues.

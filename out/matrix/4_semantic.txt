@@ -1,0 +1,711 @@
+==============================================================================
+  PHASE 4 : SYNTAX-DIRECTED TRANSLATION AND SEMANTIC ANALYSIS
+==============================================================================
+
+--- 4.1 Abstract syntax tree (decorated with types; Graphviz version in ast.dot) --
+Program Matrix
+DeclStmt NUM
+VarDecl N : NUM
+NumLit 3  <NUM>
+FuncDecl VOID fill
+|-- param: Param NUM[] m (by ref)
+|-- param: Param NUM seed
+`-- body: Block
+    `-- For
+        |-- init: DeclStmt NUM
+        |   `-- VarDecl i : NUM
+        |       `-- NumLit 0  <NUM>
+        |-- cond: BinOp '<'  <FLAG>
+        |   |-- Var i  <NUM>
+        |   `-- BinOp '*'  <NUM>
+        |       |-- Var N  <NUM>
+        |       `-- Var N  <NUM>
+        |-- update: Assign '='
+        |   |-- target: Var i  <NUM>
+        |   `-- value: BinOp '+'  <NUM>
+        |       |-- Var i  <NUM>
+        |       `-- NumLit 1  <NUM>
+        `-- body: Assign '='
+            |-- target: ArrayElem m  <NUM>
+            |   `-- index: Var i  <NUM>
+            `-- value: BinOp '%'  <NUM>
+                |-- BinOp '+'  <NUM>
+                |   |-- BinOp '*'  <NUM>
+                |   |   |-- Var seed  <NUM>
+                |   |   `-- BinOp '+'  <NUM>
+                |   |       |-- Var i  <NUM>
+                |   |       `-- NumLit 1  <NUM>
+                |   `-- BinOp '*'  <NUM>
+                |       |-- Var i  <NUM>
+                |       `-- Var i  <NUM>
+                `-- NumLit 10  <NUM>
+FuncDecl VOID multiply
+|-- param: Param NUM[] a (by ref)
+|-- param: Param NUM[] b (by ref)
+|-- param: Param NUM[] c (by ref)
+`-- body: Block
+    `-- For
+        |-- init: DeclStmt NUM
+        |   `-- VarDecl i : NUM
+        |       `-- NumLit 0  <NUM>
+        |-- cond: BinOp '<'  <FLAG>
+        |   |-- Var i  <NUM>
+        |   `-- Var N  <NUM>
+        |-- update: Assign '='
+        |   |-- target: Var i  <NUM>
+        |   `-- value: BinOp '+'  <NUM>
+        |       |-- Var i  <NUM>
+        |       `-- NumLit 1  <NUM>
+        `-- body: Block
+            `-- For
+                |-- init: DeclStmt NUM
+                |   `-- VarDecl j : NUM
+                |       `-- NumLit 0  <NUM>
+                |-- cond: BinOp '<'  <FLAG>
+                |   |-- Var j  <NUM>
+                |   `-- Var N  <NUM>
+                |-- update: Assign '='
+                |   |-- target: Var j  <NUM>
+                |   `-- value: BinOp '+'  <NUM>
+                |       |-- Var j  <NUM>
+                |       `-- NumLit 1  <NUM>
+                `-- body: Block
+                    |-- DeclStmt NUM
+                    |   `-- VarDecl sum : NUM
+                    |       `-- NumLit 0  <NUM>
+                    |-- For
+                    |   |-- init: DeclStmt NUM
+                    |   |   `-- VarDecl k : NUM
+                    |   |       `-- NumLit 0  <NUM>
+                    |   |-- cond: BinOp '<'  <FLAG>
+                    |   |   |-- Var k  <NUM>
+                    |   |   `-- Var N  <NUM>
+                    |   |-- update: Assign '='
+                    |   |   |-- target: Var k  <NUM>
+                    |   |   `-- value: BinOp '+'  <NUM>
+                    |   |       |-- Var k  <NUM>
+                    |   |       `-- NumLit 1  <NUM>
+                    |   `-- body: Block
+                    |       `-- Assign '='
+                    |           |-- target: Var sum  <NUM>
+                    |           `-- value: BinOp '+'  <NUM>
+                    |               |-- Var sum  <NUM>
+                    |               `-- BinOp '*'  <NUM>
+                    |                   |-- ArrayElem a  <NUM>
+                    |                   |   `-- index: BinOp '+'  <NUM>
+                    |                   |       |-- BinOp '*'  <NUM>
+                    |                   |       |   |-- Var i  <NUM>
+                    |                   |       |   `-- Var N  <NUM>
+                    |                   |       `-- Var k  <NUM>
+                    |                   `-- ArrayElem b  <NUM>
+                    |                       `-- index: BinOp '+'  <NUM>
+                    |                           |-- BinOp '*'  <NUM>
+                    |                           |   |-- Var k  <NUM>
+                    |                           |   `-- Var N  <NUM>
+                    |                           `-- Var j  <NUM>
+                    `-- Assign '='
+                        |-- target: ArrayElem c  <NUM>
+                        |   `-- index: BinOp '+'  <NUM>
+                        |       |-- BinOp '*'  <NUM>
+                        |       |   |-- Var i  <NUM>
+                        |       |   `-- Var N  <NUM>
+                        |       `-- Var j  <NUM>
+                        `-- value: Var sum  <NUM>
+FuncDecl VOID printMatrix
+|-- param: Param TEXT title
+|-- param: Param NUM[] m (by ref)
+`-- body: Block
+    |-- Show
+    |   `-- Var title  <TEXT>
+    `-- For
+        |-- init: DeclStmt NUM
+        |   `-- VarDecl i : NUM
+        |       `-- NumLit 0  <NUM>
+        |-- cond: BinOp '<'  <FLAG>
+        |   |-- Var i  <NUM>
+        |   `-- Var N  <NUM>
+        |-- update: Assign '='
+        |   |-- target: Var i  <NUM>
+        |   `-- value: BinOp '+'  <NUM>
+        |       |-- Var i  <NUM>
+        |       `-- NumLit 1  <NUM>
+        `-- body: Block
+            |-- DeclStmt TEXT
+            |   `-- VarDecl row : TEXT
+            |       `-- TextLit "  "  <TEXT>
+            |-- For
+            |   |-- init: DeclStmt NUM
+            |   |   `-- VarDecl j : NUM
+            |   |       `-- NumLit 0  <NUM>
+            |   |-- cond: BinOp '<'  <FLAG>
+            |   |   |-- Var j  <NUM>
+            |   |   `-- Var N  <NUM>
+            |   |-- update: Assign '='
+            |   |   |-- target: Var j  <NUM>
+            |   |   `-- value: BinOp '+'  <NUM>
+            |   |       |-- Var j  <NUM>
+            |   |       `-- NumLit 1  <NUM>
+            |   `-- body: Assign '='
+            |       |-- target: Var row  <TEXT>
+            |       `-- value: BinOp '+'  <TEXT>
+            |           |-- BinOp '+'  <TEXT>
+            |           |   |-- Var row  <TEXT>
+            |           |   `-- Cast (implicit) to TEXT
+            |           |       `-- ArrayElem m  <NUM>
+            |           |           `-- index: BinOp '+'  <NUM>
+            |           |               |-- BinOp '*'  <NUM>
+            |           |               |   |-- Var i  <NUM>
+            |           |               |   `-- Var N  <NUM>
+            |           |               `-- Var j  <NUM>
+            |           `-- TextLit " "  <TEXT>
+            `-- Show
+                `-- Var row  <TEXT>
+FuncDecl NUM trace
+|-- param: Param NUM[] m (by ref)
+`-- body: Block
+    |-- DeclStmt NUM
+    |   `-- VarDecl t : NUM
+    |       `-- NumLit 0  <NUM>
+    |-- For
+    |   |-- init: DeclStmt NUM
+    |   |   `-- VarDecl i : NUM
+    |   |       `-- NumLit 0  <NUM>
+    |   |-- cond: BinOp '<'  <FLAG>
+    |   |   |-- Var i  <NUM>
+    |   |   `-- Var N  <NUM>
+    |   |-- update: Assign '='
+    |   |   |-- target: Var i  <NUM>
+    |   |   `-- value: BinOp '+'  <NUM>
+    |   |       |-- Var i  <NUM>
+    |   |       `-- NumLit 1  <NUM>
+    |   `-- body: Assign '='
+    |       |-- target: Var t  <NUM>
+    |       `-- value: BinOp '+'  <NUM>
+    |           |-- Var t  <NUM>
+    |           `-- ArrayElem m  <NUM>
+    |               `-- index: BinOp '+'  <NUM>
+    |                   |-- BinOp '*'  <NUM>
+    |                   |   |-- Var i  <NUM>
+    |                   |   `-- Var N  <NUM>
+    |                   `-- Var i  <NUM>
+    `-- Return(GIVE)
+        `-- value: Var t  <NUM>
+FuncDecl REAL mixed
+|-- param: Param NUM a
+|-- param: Param NUM b
+|-- param: Param NUM c
+|-- param: Param NUM d
+|-- param: Param NUM e
+`-- body: Block
+    |-- DeclStmt NUM
+    |   |-- VarDecl s1 : NUM
+    |   |   `-- BinOp '+'  <NUM>
+    |   |       |-- Var a  <NUM>
+    |   |       `-- Var b  <NUM>
+    |   |-- VarDecl s2 : NUM
+    |   |   `-- BinOp '+'  <NUM>
+    |   |       |-- Var b  <NUM>
+    |   |       `-- Var c  <NUM>
+    |   |-- VarDecl s3 : NUM
+    |   |   `-- BinOp '+'  <NUM>
+    |   |       |-- Var c  <NUM>
+    |   |       `-- Var d  <NUM>
+    |   |-- VarDecl s4 : NUM
+    |   |   `-- BinOp '+'  <NUM>
+    |   |       |-- Var d  <NUM>
+    |   |       `-- Var e  <NUM>
+    |   `-- VarDecl s5 : NUM
+    |       `-- BinOp '+'  <NUM>
+    |           |-- Var e  <NUM>
+    |           `-- Var a  <NUM>
+    |-- DeclStmt NUM
+    |   `-- VarDecl p : NUM
+    |       `-- BinOp '+'  <NUM>
+    |           |-- BinOp '-'  <NUM>
+    |           |   |-- BinOp '*'  <NUM>
+    |           |   |   |-- Var s1  <NUM>
+    |           |   |   `-- Var s2  <NUM>
+    |           |   `-- BinOp '*'  <NUM>
+    |           |       |-- Var s3  <NUM>
+    |           |       `-- Var s4  <NUM>
+    |           `-- Var s5  <NUM>
+    |-- DeclStmt REAL
+    |   `-- VarDecl q : REAL
+    |       `-- BinOp '/'  <REAL>
+    |           |-- Cast (implicit) to REAL
+    |           |   `-- BinOp '+'  <NUM>
+    |           |       |-- BinOp '+'  <NUM>
+    |           |       |   |-- BinOp '+'  <NUM>
+    |           |       |   |   |-- BinOp '+'  <NUM>
+    |           |       |   |   |   |-- Var s1  <NUM>
+    |           |       |   |   |   `-- Var s2  <NUM>
+    |           |       |   |   `-- Var s3  <NUM>
+    |           |       |   `-- Var s4  <NUM>
+    |           |       `-- Var s5  <NUM>
+    |           `-- RealLit 2.0  <REAL>
+    `-- Return(GIVE)
+        `-- value: BinOp '-'  <REAL>
+            |-- BinOp '+'  <REAL>
+            |   |-- BinOp '-'  <REAL>
+            |   |   |-- BinOp '+'  <REAL>
+            |   |   |   |-- Cast (implicit) to REAL
+            |   |   |   |   `-- Var p  <NUM>
+            |   |   |   `-- Var q  <REAL>
+            |   |   `-- Cast (implicit) to REAL
+            |   |       `-- BinOp '*'  <NUM>
+            |   |           |-- BinOp '*'  <NUM>
+            |   |           |   |-- Var a  <NUM>
+            |   |           |   `-- Var b  <NUM>
+            |   |           `-- Var c  <NUM>
+            |   `-- Cast (implicit) to REAL
+            |       `-- BinOp '%'  <NUM>
+            |           |-- Var d  <NUM>
+            |           `-- NumLit 4  <NUM>
+            `-- Cast (implicit) to REAL
+                `-- BinOp '/'  <NUM>
+                    |-- Var e  <NUM>
+                    `-- NumLit 2  <NUM>
+FuncDecl VOID MAIN
+`-- body: Block
+    |-- DeclStmt NUM
+    |   |-- VarDecl a : NUM[9]
+    |   |-- VarDecl b : NUM[9]
+    |   `-- VarDecl c : NUM[9]
+    |-- CallStmt
+    |   `-- Call fill  <VOID>
+    |       |-- Var a  <NUM[9]>
+    |       `-- NumLit 3  <NUM>
+    |-- CallStmt
+    |   `-- Call fill  <VOID>
+    |       |-- Var b  <NUM[9]>
+    |       `-- NumLit 7  <NUM>
+    |-- CallStmt
+    |   `-- Call multiply  <VOID>
+    |       |-- Var a  <NUM[9]>
+    |       |-- Var b  <NUM[9]>
+    |       `-- Var c  <NUM[9]>
+    |-- CallStmt
+    |   `-- Call printMatrix  <VOID>
+    |       |-- TextLit "A ="  <TEXT>
+    |       `-- Var a  <NUM[9]>
+    |-- CallStmt
+    |   `-- Call printMatrix  <VOID>
+    |       |-- TextLit "B ="  <TEXT>
+    |       `-- Var b  <NUM[9]>
+    |-- CallStmt
+    |   `-- Call printMatrix  <VOID>
+    |       |-- TextLit "A x B ="  <TEXT>
+    |       `-- Var c  <NUM[9]>
+    |-- Show
+    |   |-- TextLit "trace(A x B) = "  <TEXT>
+    |   `-- Call trace  <NUM>
+    |       `-- Var c  <NUM[9]>
+    |-- Show
+    |   |-- TextLit "mixed(1,2,3,4,5) = "  <TEXT>
+    |   `-- Call mixed  <REAL>
+    |       |-- NumLit 1  <NUM>
+    |       |-- NumLit 2  <NUM>
+    |       |-- NumLit 3  <NUM>
+    |       |-- NumLit 4  <NUM>
+    |       `-- NumLit 5  <NUM>
+    |-- DeclStmt NUM
+    |   |-- VarDecl x : NUM
+    |   |   `-- NumLit 7  <NUM>
+    |   `-- VarDecl y : NUM
+    |       `-- NumLit 3  <NUM>
+    `-- Show
+        |-- TextLit "mixed(x,y,x+y,x*y,x-y) = "  <TEXT>
+        `-- Call mixed  <REAL>
+            |-- Var x  <NUM>
+            |-- Var y  <NUM>
+            |-- BinOp '+'  <NUM>
+            |   |-- Var x  <NUM>
+            |   `-- Var y  <NUM>
+            |-- BinOp '*'  <NUM>
+            |   |-- Var x  <NUM>
+            |   `-- Var y  <NUM>
+            `-- BinOp '-'  <NUM>
+                |-- Var x  <NUM>
+                `-- Var y  <NUM>
+
+--- 4.2 Symbol table --------------------------------------------------------
++----+-------------+-----------+-------------------------------------+----------------------+-------+------+--------+-------+-------------+
+| #  | name        | kind      | type                                | scope                | level | line | offset | width | IR name     |
++----+-------------+-----------+-------------------------------------+----------------------+-------+------+--------+-------+-------------+
+| 1  | fill        | function  | VOID fill(NUM[], NUM)               | global               | 0     | 6    | -      | -     | fill        |
+| 2  | multiply    | function  | VOID multiply(NUM[], NUM[], NUM[])  | global               | 0     | 10   | -      | -     | multiply    |
+| 3  | printMatrix | function  | VOID printMatrix(TEXT, NUM[])       | global               | 0     | 22   | -      | -     | printMatrix |
+| 4  | trace       | function  | NUM trace(NUM[])                    | global               | 0     | 31   | -      | -     | trace       |
+| 5  | mixed       | function  | REAL mixed(NUM, NUM, NUM, NUM, NUM) | global               | 0     | 37   | -      | -     | mixed       |
+| 6  | MAIN        | function  | VOID MAIN()                         | global               | 0     | 45   | -      | -     | main        |
+| 7  | N           | variable  | NUM                                 | global               | 0     | 4    | 0      | 4     | N           |
+| 8  | m           | parameter | NUM[] (ref)                         | function fill        | 1     | 6    | 0      | 8     | m           |
+| 9  | seed        | parameter | NUM                                 | function fill        | 1     | 6    | 8      | 4     | seed        |
+| 10 | i           | variable  | NUM                                 | for@line 7           | 2     | 7    | 12     | 4     | i           |
+| 11 | a           | parameter | NUM[] (ref)                         | function multiply    | 1     | 10   | 0      | 8     | a           |
+| 12 | b           | parameter | NUM[] (ref)                         | function multiply    | 1     | 10   | 8      | 8     | b           |
+| 13 | c           | parameter | NUM[] (ref)                         | function multiply    | 1     | 10   | 16     | 8     | c           |
+| 14 | i           | variable  | NUM                                 | for@line 11          | 2     | 11   | 24     | 4     | i           |
+| 15 | j           | variable  | NUM                                 | for@line 12          | 4     | 12   | 28     | 4     | j           |
+| 16 | sum         | variable  | NUM                                 | block@line 12        | 5     | 13   | 32     | 4     | sum         |
+| 17 | k           | variable  | NUM                                 | for@line 14          | 6     | 14   | 36     | 4     | k           |
+| 18 | title       | parameter | TEXT                                | function printMatrix | 1     | 22   | 0      | 8     | title       |
+| 19 | m           | parameter | NUM[] (ref)                         | function printMatrix | 1     | 22   | 8      | 8     | m           |
+| 20 | i           | variable  | NUM                                 | for@line 24          | 2     | 24   | 16     | 4     | i           |
+| 21 | row         | variable  | TEXT                                | block@line 24        | 3     | 25   | 20     | 8     | row         |
+| 22 | j           | variable  | NUM                                 | for@line 26          | 4     | 26   | 28     | 4     | j           |
+| 23 | m           | parameter | NUM[] (ref)                         | function trace       | 1     | 31   | 0      | 8     | m           |
+| 24 | t           | variable  | NUM                                 | function trace       | 1     | 32   | 8      | 4     | t           |
+| 25 | i           | variable  | NUM                                 | for@line 33          | 2     | 33   | 12     | 4     | i           |
+| 26 | a           | parameter | NUM                                 | function mixed       | 1     | 37   | 0      | 4     | a           |
+| 27 | b           | parameter | NUM                                 | function mixed       | 1     | 37   | 4      | 4     | b           |
+| 28 | c           | parameter | NUM                                 | function mixed       | 1     | 37   | 8      | 4     | c           |
+| 29 | d           | parameter | NUM                                 | function mixed       | 1     | 37   | 12     | 4     | d           |
+| 30 | e           | parameter | NUM                                 | function mixed       | 1     | 37   | 16     | 4     | e           |
+| 31 | s1          | variable  | NUM                                 | function mixed       | 1     | 39   | 20     | 4     | s1          |
+| 32 | s2          | variable  | NUM                                 | function mixed       | 1     | 39   | 24     | 4     | s2          |
+| 33 | s3          | variable  | NUM                                 | function mixed       | 1     | 39   | 28     | 4     | s3          |
+| 34 | s4          | variable  | NUM                                 | function mixed       | 1     | 39   | 32     | 4     | s4          |
+| 35 | s5          | variable  | NUM                                 | function mixed       | 1     | 39   | 36     | 4     | s5          |
+| 36 | p           | variable  | NUM                                 | function mixed       | 1     | 40   | 40     | 4     | p           |
+| 37 | q           | variable  | REAL                                | function mixed       | 1     | 41   | 44     | 8     | q           |
+| 38 | a           | array     | NUM[9]                              | function MAIN        | 1     | 46   | 0      | 36    | a           |
+| 39 | b           | array     | NUM[9]                              | function MAIN        | 1     | 46   | 36     | 36    | b           |
+| 40 | c           | array     | NUM[9]                              | function MAIN        | 1     | 46   | 72     | 36    | c           |
+| 41 | x           | variable  | NUM                                 | function MAIN        | 1     | 55   | 108    | 4     | x           |
+| 42 | y           | variable  | NUM                                 | function MAIN        | 1     | 55   | 112    | 4     | y           |
++----+-------------+-----------+-------------------------------------+----------------------+-------+------+--------+-------+-------------+
+  offset = position in the activation record (locals/params/temps) or in the global data area.
+  IR name = unique name used in three-address code (shadowed names get a suffix, overloaded
+  functions are mangled with their parameter types).
+
+  Scope management (a stack of hash tables; entering a block pushes, leaving pops):
+    enter scope 0 (global)  at line 2
+      enter scope 1 (function fill)  at line 6
+        enter scope 2 (for@line 7)  at line 7
+        exit  scope 2 (for@line 7)  removes { i }
+      exit  scope 1 (function fill)  removes { seed, m }
+      enter scope 1 (function multiply)  at line 10
+        enter scope 2 (for@line 11)  at line 11
+          enter scope 3 (block@line 11)  at line 11
+            enter scope 4 (for@line 12)  at line 12
+              enter scope 5 (block@line 12)  at line 12
+                enter scope 6 (for@line 14)  at line 14
+                  enter scope 7 (block@line 14)  at line 14
+                  exit  scope 7 (block@line 14)  removes {  }
+                exit  scope 6 (for@line 14)  removes { k }
+              exit  scope 5 (block@line 12)  removes { sum }
+            exit  scope 4 (for@line 12)  removes { j }
+          exit  scope 3 (block@line 11)  removes {  }
+        exit  scope 2 (for@line 11)  removes { i }
+      exit  scope 1 (function multiply)  removes { c, b, a }
+      enter scope 1 (function printMatrix)  at line 22
+        enter scope 2 (for@line 24)  at line 24
+          enter scope 3 (block@line 24)  at line 24
+            enter scope 4 (for@line 26)  at line 26
+            exit  scope 4 (for@line 26)  removes { j }
+          exit  scope 3 (block@line 24)  removes { row }
+        exit  scope 2 (for@line 24)  removes { i }
+      exit  scope 1 (function printMatrix)  removes { m, title }
+      enter scope 1 (function trace)  at line 31
+        enter scope 2 (for@line 33)  at line 33
+        exit  scope 2 (for@line 33)  removes { i }
+      exit  scope 1 (function trace)  removes { t, m }
+      enter scope 1 (function mixed)  at line 37
+      exit  scope 1 (function mixed)  removes { q, p, s3, s2, s1, e, s5, c, b, s4, d, a }
+      enter scope 1 (function MAIN)  at line 45
+      exit  scope 1 (function MAIN)  removes { y, x, c, b, a }
+    exit  scope 0 (global)  removes { N }
+
+  Activation record sizes: fill=16B  main=116B  mixed=52B  multiply=40B  printMatrix=32B  trace=16B   global area=4B
+
+--- 4.3 Type checking, type equivalence and type conversion -----------------
+  Type equivalence: NAME equivalence for scalar types (NUM is only equivalent to NUM);
+  STRUCTURAL equivalence for arrays (same element type, and same size when both sizes are known).
+  Widening conversions inserted automatically: LETTER->NUM, NUM->REAL, LETTER->REAL, LETTER->TEXT,
+  and any value -> TEXT in a concatenation.  Narrowing requires an explicit conversion NUM(...), etc.
+
+  Type rules applied (sample):
+    line 7: arithmetic on NUM, NUM -> NUM
+    line 7: relational on NUM, NUM -> FLAG
+    line 7: 'i += e' rewritten as 'i = i + e'
+    line 7: arithmetic on NUM, NUM -> NUM
+    line 7: arithmetic on NUM, NUM -> NUM
+    line 7: arithmetic on NUM, NUM -> NUM
+    line 7: arithmetic on NUM, NUM -> NUM
+    line 7: arithmetic on NUM, NUM -> NUM
+    line 7: modulo on NUM
+    line 11: relational on NUM, NUM -> FLAG
+    line 11: 'i += e' rewritten as 'i = i + e'
+    line 11: arithmetic on NUM, NUM -> NUM
+    line 12: relational on NUM, NUM -> FLAG
+    line 12: 'j += e' rewritten as 'j = j + e'
+    line 12: arithmetic on NUM, NUM -> NUM
+    line 14: relational on NUM, NUM -> FLAG
+    line 14: 'k += e' rewritten as 'k = k + e'
+    line 14: arithmetic on NUM, NUM -> NUM
+    line 15: 'sum += e' rewritten as 'sum = sum + e'
+    line 15: arithmetic on NUM, NUM -> NUM
+    line 15: arithmetic on NUM, NUM -> NUM
+    line 15: arithmetic on NUM, NUM -> NUM
+    line 15: arithmetic on NUM, NUM -> NUM
+    line 15: arithmetic on NUM, NUM -> NUM
+    line 15: arithmetic on NUM, NUM -> NUM
+    line 17: arithmetic on NUM, NUM -> NUM
+    line 17: arithmetic on NUM, NUM -> NUM
+    line 24: relational on NUM, NUM -> FLAG
+    line 24: 'i += e' rewritten as 'i = i + e'
+    line 24: arithmetic on NUM, NUM -> NUM
+    line 26: relational on NUM, NUM -> FLAG
+    line 26: 'j += e' rewritten as 'j = j + e'
+    line 26: arithmetic on NUM, NUM -> NUM
+    line 26: arithmetic on NUM, NUM -> NUM
+    line 26: arithmetic on NUM, NUM -> NUM
+    line 26: '+' overloaded as TEXT concatenation
+    line 26: '+' overloaded as TEXT concatenation
+    line 33: relational on NUM, NUM -> FLAG
+    line 33: 'i += e' rewritten as 'i = i + e'
+    line 33: arithmetic on NUM, NUM -> NUM
+    ...
+
+  Implicit conversions inserted into the AST (6):
+    line 26: implicit NUM -> TEXT  on  ArrayElem m
+    line 41: implicit NUM -> REAL  on  BinOp '+'
+    line 42: implicit NUM -> REAL  on  Var p
+    line 42: implicit NUM -> REAL  on  BinOp '*'
+    line 42: implicit NUM -> REAL  on  BinOp '%'
+    line 42: implicit NUM -> REAL  on  BinOp '/'
+
+--- 4.4 Functions: overloading, argument and return checks ------------------
+  (no overloaded functions in this program)
+  Overload resolution: candidates with the right number of arguments are ranked by total
+  conversion cost (exact = 0, each widening step = 1); the unique cheapest one is chosen,
+  a tie is reported as an ambiguous call.  This is ad-hoc polymorphism; '+' is likewise
+  overloaded for NUM, REAL and TEXT (concatenation).
+  Checks: argument count, argument types, array arguments must match array parameters,
+  GIVE value type vs declared return type, VOID functions cannot return a value or be used
+  in expressions, non-VOID functions must GIVE a value on every path.
+
+--- 4.5 Syntax-directed definitions and translation schemes -----------------
+  (a) S-attributed SDD for expressions  (all attributes synthesized: val, type, node)
+
++---------------+------------------------------------------------------------------------------------------------+
+| production    | semantic rules                                                                                 |
++---------------+------------------------------------------------------------------------------------------------+
+| E -> E1 + T   | E.type = max(E1.type, T.type);  E.val = E1.val + T.val;  E.node = mknode('+', E1.node, T.node) |
+| E -> E1 - T   | E.type = max(E1.type, T.type);  E.val = E1.val - T.val;  E.node = mknode('-', E1.node, T.node) |
+| E -> T        | E.type = T.type;  E.val = T.val;  E.node = T.node                                              |
+| T -> T1 * F   | T.type = max(T1.type, F.type);  T.val = T1.val * F.val;  T.node = mknode('*', T1.node, F.node) |
+| T -> T1 / F   | T.type = max(T1.type, F.type);  T.val = T1.val / F.val;  T.node = mknode('/', T1.node, F.node) |
+| T -> F        | T.type = F.type;  T.val = F.val;  T.node = F.node                                              |
+| F -> ( E )    | F.type = E.type;  F.val = E.val;  F.node = E.node                                              |
+| F -> num_lit  | F.type = NUM;   F.val = num_lit.lexval;  F.node = mkleaf(num, num_lit.lexval)                  |
+| F -> real_lit | F.type = REAL;  F.val = real_lit.lexval; F.node = mkleaf(num, real_lit.lexval)                 |
+| F -> id       | F.type = lookup(id.entry).type;  F.node = mkleaf(id, id.entry)                                 |
++---------------+------------------------------------------------------------------------------------------------+
+
+  (b) L-attributed SDD for declarations  (inherited attribute L.inh flows from the type to each name)
+
++----------------------------------------+----------------------------------------------+
+| production                             | semantic rules                               |
++----------------------------------------+----------------------------------------------+
+| D -> T L ;                             | L.inh = T.type                               |
+| T -> NUM | REAL | LETTER | TEXT | FLAG | T.type = NUM | REAL | LETTER | TEXT | FLAG   |
+| L -> L1 , V                            | L1.inh = L.inh;  V.inh = L.inh               |
+| L -> V                                 | V.inh = L.inh                                |
+| V -> id                                | addType(id.entry, V.inh)                     |
+| V -> id [ num_lit ]                    | addType(id.entry, array(num_lit.val, V.inh)) |
++----------------------------------------+----------------------------------------------+
+
+  (c) L-attributed SDD for expressions over the LL(1) grammar  (E' has inherited 'inh', synthesized 'syn')
+
++-------------------+----------------------------------------------+
+| production        | semantic rules                               |
++-------------------+----------------------------------------------+
+| E  -> T E'        | E'.inh = T.val;   E.val = E'.syn             |
+| E' -> + T E1'     | E1'.inh = E'.inh + T.val;   E'.syn = E1'.syn |
+| E' -> - T E1'     | E1'.inh = E'.inh - T.val;   E'.syn = E1'.syn |
+| E' -> eps         | E'.syn = E'.inh                              |
+| T  -> F T'        | T'.inh = F.val;   T.val = T'.syn             |
+| T' -> * F T1'     | T1'.inh = T'.inh * F.val;   T'.syn = T1'.syn |
+| T' -> / F T1'     | T1'.inh = T'.inh / F.val;   T'.syn = T1'.syn |
+| T' -> eps         | T'.syn = T'.inh                              |
+| F  -> ( E ) | num | F.val = E.val | num.lexval                   |
++-------------------+----------------------------------------------+
+
+  (d) Syntax-directed translation scheme (SDT) used by the TAC generator  (actions embedded in productions)
+
+    S -> IF ( B ) S1                { B.true = newlabel(); B.false = S.next; S1.next = S.next }
+                                     code = B.code || label(B.true) || S1.code
+    S -> IF ( B ) S1 ELSE S2        { B.false = newlabel(); S.next = newlabel() }
+                                     code = B.code || S1.code || goto S.next || label(B.false) || S2.code
+    S -> WHILE ( B ) S1             { begin = newlabel(); B.false = S.next; S1.next = begin }
+                                     code = label(begin) || B.code || S1.code || goto begin
+    S -> DO S1 WHILE ( B ) ;        { B.true = begin; B.false = S.next }
+    S -> FOR ( I ; B ; U ) S1       { test = newlabel(); cont = newlabel(); B.false = S.next }
+                                     code = I.code || label(test) || B.code || S1.code || label(cont) || U.code || goto test
+    S -> CHOOSE ( E ) { cases }     { t = E.addr; for each OPTION c: emit('if t == c goto Lc') ; emit('goto Ldefault') }
+    B -> B1 AND B2                  { B1.true = newlabel(); B1.false = B.false; B2.true = B.true; B2.false = B.false }
+    B -> B1 OR B2                   { B1.true = B.true; B1.false = newlabel(); B2.true = B.true; B2.false = B.false }
+    B -> NOT B1                     { B1.true = B.false; B1.false = B.true }
+    B -> E1 relop E2                { emit('if' E1.addr relop E2.addr 'goto' B.true); emit('goto' B.false) }
+    E -> E1 + E2                    { E.addr = newtemp(); emit(E.addr '=' E1.addr '+' E2.addr) }
+    E -> id [ E1 ]                  { t = newtemp(); emit(t '=' E1.addr '*' width); E.addr = newtemp(); emit(E.addr '=' id '[' t ']') }
+
+--- 4.6 S-attributed definition - bottom-up attribute evaluation ------------
+    Expression (line 7):  (seed * (i + 1) + i * i) % 10
+    attributes evaluated bottom-up (post-order), each node only after its children:
+      n1:   F -> id (seed)                    type = NUM,  node = mkleaf(n1)
+      n2:   F -> id (i)                       type = NUM,  node = mkleaf(n2)
+      n3:   F -> literal 1                    type = NUM,  val = 1,  node = mkleaf(n3)
+      n4:   E -> E1 + E2                      type = NUM,  val = ? (depends on variables),  node = mknode('+', n2, n3)
+      n5:   E -> E1 * E2                      type = NUM,  val = ? (depends on variables),  node = mknode('*', n1, n4)
+      n6:   F -> id (i)                       type = NUM,  node = mkleaf(n6)
+      n7:   F -> id (i)                       type = NUM,  node = mkleaf(n7)
+      n8:   E -> E1 * E2                      type = NUM,  val = ? (depends on variables),  node = mknode('*', n6, n7)
+      n9:   E -> E1 + E2                      type = NUM,  val = ? (depends on variables),  node = mknode('+', n5, n8)
+      n10:  F -> literal 10                   type = NUM,  val = 10,  node = mkleaf(n10)
+      n11:  E -> E1 % E2                      type = NUM,  val = ? (depends on variables),  node = mknode('%', n9, n10)
+    => result: type NUM, AST root n11
+
+    Expression (line 15):  sum + a[i * N + k] * b[k * N + j]
+    attributes evaluated bottom-up (post-order), each node only after its children:
+      n1:   F -> id (sum)                     type = NUM,  node = mkleaf(n1)
+      n2:   F -> a[i * N + k]                 type = NUM,  node = mkleaf(n2)
+      n3:   F -> b[k * N + j]                 type = NUM,  node = mkleaf(n3)
+      n4:   E -> E1 * E2                      type = NUM,  val = ? (depends on variables),  node = mknode('*', n2, n3)
+      n5:   E -> E1 + E2                      type = NUM,  val = ? (depends on variables),  node = mknode('+', n1, n4)
+    => result: type NUM, AST root n5
+
+    Expression (line 26):  row + m[i * N + j] + " "
+    attributes evaluated bottom-up (post-order), each node only after its children:
+      n1:   F -> id (row)                     type = TEXT,  node = mkleaf(n1)
+      n2:   F -> m[i * N + j]                 type = NUM,  node = mkleaf(n2)
+      n3:   coercion NUM -> TEXT              type = TEXT,  node = n3
+      n4:   E -> E1 + E2                      type = TEXT,  val = ? (depends on variables),  node = mknode('+', n1, n3)
+      n5:   F -> literal " "                  type = TEXT,  val = " ",  node = mkleaf(n5)
+      n6:   E -> E1 + E2                      type = TEXT,  val = ? (depends on variables),  node = mknode('+', n4, n5)
+    => result: type TEXT, AST root n6
+
+  (The same S-attributed scheme executed during LR parsing is shown in 3b_lr_parsing.txt, 3.13.)
+
+--- 4.7 L-attributed definitions - inherited attributes ---------------------
+    (1) Declarations - the type is passed DOWN the declarator list as an inherited attribute
+        (recorded by the recursive-descent parser while parsing):
+      line 4: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = N   addType(N, NUM)
+      line 7: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = i   addType(i, NUM)
+      line 11: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = i   addType(i, NUM)
+      line 12: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = j   addType(j, NUM)
+      line 13: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = sum   addType(sum, NUM)
+      line 14: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = k   addType(k, NUM)
+      line 24: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = i   addType(i, NUM)
+      line 25: D -> T L ;   T.type = TEXT   =>  L.inh = T.type = TEXT
+                 id = row   addType(row, TEXT)
+      line 26: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = j   addType(j, NUM)
+      line 32: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = t   addType(t, NUM)
+      line 33: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = i   addType(i, NUM)
+      line 39: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = s1   addType(s1, NUM)
+                 L -> L1 , id   L1.inh = L.inh = NUM
+                 id = s2   addType(s2, NUM)
+                 L -> L1 , id   L1.inh = L.inh = NUM
+                 id = s3   addType(s3, NUM)
+                 L -> L1 , id   L1.inh = L.inh = NUM
+                 id = s4   addType(s4, NUM)
+                 L -> L1 , id   L1.inh = L.inh = NUM
+                 id = s5   addType(s5, NUM)
+      line 40: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = p   addType(p, NUM)
+      line 41: D -> T L ;   T.type = REAL   =>  L.inh = T.type = REAL
+                 id = q   addType(q, REAL)
+      line 46: D -> T L ;   T.type = NUM   =>  L.inh = T.type = NUM
+                 id = a   addType(a, array(9, NUM))
+                 L -> L1 , id   L1.inh = L.inh = NUM
+                 id = b   addType(b, array(9, NUM))
+        ...
+
+    (2) Expression evaluated with the L-attributed SDD (c) over the LL(1) grammar
+        input: (4 + 2) * 3 - 5
+
+        F  -> num       F.val = num.lexval = 4
+        T  -> F T'      T'.inh = F.val = 4
+          T' -> eps       T'.syn = T'.inh = 4
+                        T.val = T'.syn = 4
+        E  -> T E'      E'.inh = T.val = 4
+          F  -> num       F.val = num.lexval = 2
+          T  -> F T'      T'.inh = F.val = 2
+            T' -> eps       T'.syn = T'.inh = 2
+                          T.val = T'.syn = 2
+          E' -> + T E1'    E1'.inh = E'.inh + T.val = 4 + 2 = 6
+            E' -> eps       E'.syn = E'.inh = 6
+                          E'.syn = E1'.syn = 6
+                        E.val = E'.syn = 6
+      F  -> ( E )     F.val = E.val = 6
+      T  -> F T'      T'.inh = F.val = 6
+        F  -> num       F.val = num.lexval = 3
+        T' -> * F T1'    T1'.inh = T'.inh * F.val = 6 * 3 = 18
+          T' -> eps       T'.syn = T'.inh = 18
+                        T'.syn = T1'.syn = 18
+                      T.val = T'.syn = 18
+      E  -> T E'      E'.inh = T.val = 18
+        F  -> num       F.val = num.lexval = 5
+        T  -> F T'      T'.inh = F.val = 5
+          T' -> eps       T'.syn = T'.inh = 5
+                        T.val = T'.syn = 5
+        E' -> - T E1'    E1'.inh = E'.inh - T.val = 18 - 5 = 13
+          E' -> eps       E'.syn = E'.inh = 13
+                        E'.syn = E1'.syn = 13
+                      E.val = E'.syn = 13
+
+        result: 13   (inherited attributes flow left-to-right, so the SDD is L-attributed)
+
+--- 4.8 DAG construction for expressions ------------------------------------
+    Expression (line 7):  (seed * (i + 1) + i * i) % 10
+        create n1 = leaf seed
+        create n2 = leaf i
+        create n3 = leaf 1
+        create n4 = [+]  n2, n3
+        create n5 = [*]  n1, n4
+        reuse  n2   (leaf i already exists)
+        reuse  n2   (leaf i already exists)
+        create n6 = [*]  n2, n2
+        create n7 = [+]  n5, n6
+        create n8 = leaf 10
+        create n9 = [%]  n7, n8
+        AST nodes: 11   DAG nodes: 9   (shared nodes save 2)
+
+    Expression (line 15):  sum + a[i * N + k] * b[k * N + j]
+        create n1 = leaf sum
+        create n2 = leaf a[i * N + k]
+        create n3 = leaf b[k * N + j]
+        create n4 = [*]  n2, n3
+        create n5 = [+]  n1, n4
+        AST nodes: 5   DAG nodes: 5
+
+    Expression (line 26):  row + m[i * N + j] + " "
+        create n1 = leaf row
+        create n2 = leaf m[i * N + j]
+        create n3 = (TEXT) n2
+        create n4 = [+]  n1, n3
+        create n5 = leaf " "
+        create n6 = [+]  n4, n5
+        AST nodes: 6   DAG nodes: 6
+
+
+--- 4.9 Semantic errors and warnings ----------------------------------------
+  none
+  Detected errors include: undeclared / redeclared identifiers, type mismatches, invalid operands,
+  non-FLAG conditions, wrong argument count/types, ambiguous overloads, bad GIVE, STOP/SKIP outside
+  loops, CHOOSE label type/duplicate errors, indexing a non-array, constant index out of bounds,
+  whole-array assignment, VOID values in expressions.  Warnings: unused variables, shadowing,
+  unreachable statements, constant division by zero.

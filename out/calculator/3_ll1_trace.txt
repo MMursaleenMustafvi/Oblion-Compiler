@@ -1,0 +1,1404 @@
+stack (top at right)                            | input                             | action
+$ program                                       | OBLION id { FUNC REAL id ...      | program -> OBLION id { global_list main_block }
+$ } main_block global_list { id OBLION          | OBLION id { FUNC REAL id ...      | match OBLION
+$ } main_block global_list { id                 | id { FUNC REAL id ( ...           | match id
+$ } main_block global_list {                    | { FUNC REAL id ( REAL ...         | match {
+$ } main_block global_list                      | FUNC REAL id ( REAL id ...        | global_list -> global_list'
+$ } main_block global_list'                     | FUNC REAL id ( REAL id ...        | global_list' -> global_item global_list'
+$ } main_block global_list' global_item         | FUNC REAL id ( REAL id ...        | global_item -> func_decl
+$ } main_block global_list' func_decl           | FUNC REAL id ( REAL id ...        | func_decl -> FUNC ret_type id ( param_opt ) block
+...list' block ) param_opt ( id ret_type FUNC   | FUNC REAL id ( REAL id ...        | match FUNC
+...obal_list' block ) param_opt ( id ret_type   | REAL id ( REAL id , ...           | ret_type -> type
+...k global_list' block ) param_opt ( id type   | REAL id ( REAL id , ...           | type -> REAL
+...k global_list' block ) param_opt ( id REAL   | REAL id ( REAL id , ...           | match REAL
+..._block global_list' block ) param_opt ( id   | id ( REAL id , LETTER ...         | match id
+...ain_block global_list' block ) param_opt (   | ( REAL id , LETTER id ...         | match (
+$ } main_block global_list' block ) param_opt   | REAL id , LETTER id , ...         | param_opt -> param_list
+...main_block global_list' block ) param_list   | REAL id , LETTER id , ...         | param_list -> param param_list'
+...ock global_list' block ) param_list' param   | REAL id , LETTER id , ...         | param -> type id param'
+...l_list' block ) param_list' param' id type   | REAL id , LETTER id , ...         | type -> REAL
+...l_list' block ) param_list' param' id REAL   | REAL id , LETTER id , ...         | match REAL
+...global_list' block ) param_list' param' id   | id , LETTER id , REAL ...         | match id
+...ck global_list' block ) param_list' param'   | , LETTER id , REAL id ...         | param' -> eps
+...ain_block global_list' block ) param_list'   | , LETTER id , REAL id ...         | param_list' -> , param param_list'
+...k global_list' block ) param_list' param ,   | , LETTER id , REAL id ...         | match ,
+...ock global_list' block ) param_list' param   | LETTER id , REAL id ) ...         | param -> type id param'
+...l_list' block ) param_list' param' id type   | LETTER id , REAL id ) ...         | type -> LETTER
+...list' block ) param_list' param' id LETTER   | LETTER id , REAL id ) ...         | match LETTER
+...global_list' block ) param_list' param' id   | id , REAL id ) { ...              | match id
+...ck global_list' block ) param_list' param'   | , REAL id ) { CHOOSE ...          | param' -> eps
+...ain_block global_list' block ) param_list'   | , REAL id ) { CHOOSE ...          | param_list' -> , param param_list'
+...k global_list' block ) param_list' param ,   | , REAL id ) { CHOOSE ...          | match ,
+...ock global_list' block ) param_list' param   | REAL id ) { CHOOSE ( ...          | param -> type id param'
+...l_list' block ) param_list' param' id type   | REAL id ) { CHOOSE ( ...          | type -> REAL
+...l_list' block ) param_list' param' id REAL   | REAL id ) { CHOOSE ( ...          | match REAL
+...global_list' block ) param_list' param' id   | id ) { CHOOSE ( id ...            | match id
+...ck global_list' block ) param_list' param'   | ) { CHOOSE ( id ) ...             | param' -> eps
+...ain_block global_list' block ) param_list'   | ) { CHOOSE ( id ) ...             | param_list' -> eps
+$ } main_block global_list' block )             | ) { CHOOSE ( id ) ...             | match )
+$ } main_block global_list' block               | { CHOOSE ( id ) { ...             | block -> { stmt_list }
+$ } main_block global_list' } stmt_list {       | { CHOOSE ( id ) { ...             | match {
+$ } main_block global_list' } stmt_list         | CHOOSE ( id ) { OPTION ...        | stmt_list -> stmt_list'
+$ } main_block global_list' } stmt_list'        | CHOOSE ( id ) { OPTION ...        | stmt_list' -> stmt stmt_list'
+$ } main_block global_list' } stmt_list' stmt   | CHOOSE ( id ) { OPTION ...        | stmt -> switch_stmt
+...lock global_list' } stmt_list' switch_stmt   | CHOOSE ( id ) { OPTION ...        | switch_stmt -> CHOOSE ( expr ) { case_list default_opt }
+... } default_opt case_list { ) expr ( CHOOSE   | CHOOSE ( id ) { OPTION ...        | match CHOOSE
+...t_list' } default_opt case_list { ) expr (   | ( id ) { OPTION char_lit ...      | match (
+...tmt_list' } default_opt case_list { ) expr   | id ) { OPTION char_lit : ...      | expr -> and_expr expr'
+...} default_opt case_list { ) expr' and_expr   | id ) { OPTION char_lit : ...      | and_expr -> eq_expr and_expr'
+..._opt case_list { ) expr' and_expr' eq_expr   | id ) { OPTION char_lit : ...      | eq_expr -> rel_expr eq_expr'
+...list { ) expr' and_expr' eq_expr' rel_expr   | id ) { OPTION char_lit : ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ) { OPTION char_lit : ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ) { OPTION char_lit : ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ) { OPTION char_lit : ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ) { OPTION char_lit : ...      | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ) { OPTION char_lit : ...      | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ) { OPTION char_lit : GIVE ...    | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) { OPTION char_lit : GIVE ...    | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) { OPTION char_lit : GIVE ...    | add_expr' -> eps
+...ist { ) expr' and_expr' eq_expr' rel_expr'   | ) { OPTION char_lit : GIVE ...    | rel_expr' -> eps
+...opt case_list { ) expr' and_expr' eq_expr'   | ) { OPTION char_lit : GIVE ...    | eq_expr' -> eps
+... default_opt case_list { ) expr' and_expr'   | ) { OPTION char_lit : GIVE ...    | and_expr' -> eps
+...mt_list' } default_opt case_list { ) expr'   | ) { OPTION char_lit : GIVE ...    | expr' -> eps
+...' } stmt_list' } default_opt case_list { )   | ) { OPTION char_lit : GIVE ...    | match )
+...st' } stmt_list' } default_opt case_list {   | { OPTION char_lit : GIVE id ...   | match {
+...list' } stmt_list' } default_opt case_list   | OPTION char_lit : GIVE id + ...   | case_list -> case_list'
+...ist' } stmt_list' } default_opt case_list'   | OPTION char_lit : GIVE id + ...   | case_list' -> case_clause case_list'
+...list' } default_opt case_list' case_clause   | OPTION char_lit : GIVE id + ...   | case_clause -> OPTION case_label : stmt_list
+...t case_list' stmt_list : case_label OPTION   | OPTION char_lit : GIVE id + ...   | match OPTION
+...ault_opt case_list' stmt_list : case_label   | char_lit : GIVE id + id ...       | case_label -> char_lit
+...efault_opt case_list' stmt_list : char_lit   | char_lit : GIVE id + id ...       | match char_lit
+...list' } default_opt case_list' stmt_list :   | : GIVE id + id ; ...              | match :
+...t_list' } default_opt case_list' stmt_list   | GIVE id + id ; OPTION ...         | stmt_list -> stmt_list'
+..._list' } default_opt case_list' stmt_list'   | GIVE id + id ; OPTION ...         | stmt_list' -> stmt stmt_list'
+...' } default_opt case_list' stmt_list' stmt   | GIVE id + id ; OPTION ...         | stmt -> GIVE stmt''
+...ault_opt case_list' stmt_list' stmt'' GIVE   | GIVE id + id ; OPTION ...         | match GIVE
+...} default_opt case_list' stmt_list' stmt''   | id + id ; OPTION char_lit ...     | stmt'' -> expr ;
+...} default_opt case_list' stmt_list' ; expr   | id + id ; OPTION char_lit ...     | expr -> and_expr expr'
+...opt case_list' stmt_list' ; expr' and_expr   | id + id ; OPTION char_lit ...     | and_expr -> eq_expr and_expr'
+...list' stmt_list' ; expr' and_expr' eq_expr   | id + id ; OPTION char_lit ...     | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | id + id ; OPTION char_lit ...     | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id + id ; OPTION char_lit ...     | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id + id ; OPTION char_lit ...     | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id + id ; OPTION char_lit ...     | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id + id ; OPTION char_lit ...     | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id + id ; OPTION char_lit ...     | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | + id ; OPTION char_lit : ...      | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | + id ; OPTION char_lit : ...      | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | + id ; OPTION char_lit : ...      | add_expr' -> add_op mul_expr add_expr'
+..._expr' rel_expr' add_expr' mul_expr add_op   | + id ; OPTION char_lit : ...      | add_op -> +
+...r' eq_expr' rel_expr' add_expr' mul_expr +   | + id ; OPTION char_lit : ...      | match +
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ; OPTION char_lit : GIVE ...   | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ; OPTION char_lit : GIVE ...   | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ; OPTION char_lit : GIVE ...   | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ; OPTION char_lit : GIVE ...   | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ; OPTION char_lit : GIVE id ...   | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; OPTION char_lit : GIVE id ...   | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; OPTION char_lit : GIVE id ...   | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; OPTION char_lit : GIVE id ...   | rel_expr' -> eps
+...ist' stmt_list' ; expr' and_expr' eq_expr'   | ; OPTION char_lit : GIVE id ...   | eq_expr' -> eps
+...pt case_list' stmt_list' ; expr' and_expr'   | ; OPTION char_lit : GIVE id ...   | and_expr' -> eps
+... default_opt case_list' stmt_list' ; expr'   | ; OPTION char_lit : GIVE id ...   | expr' -> eps
+...ist' } default_opt case_list' stmt_list' ;   | ; OPTION char_lit : GIVE id ...   | match ;
+..._list' } default_opt case_list' stmt_list'   | OPTION char_lit : GIVE id - ...   | stmt_list' -> eps
+...ist' } stmt_list' } default_opt case_list'   | OPTION char_lit : GIVE id - ...   | case_list' -> case_clause case_list'
+...list' } default_opt case_list' case_clause   | OPTION char_lit : GIVE id - ...   | case_clause -> OPTION case_label : stmt_list
+...t case_list' stmt_list : case_label OPTION   | OPTION char_lit : GIVE id - ...   | match OPTION
+...ault_opt case_list' stmt_list : case_label   | char_lit : GIVE id - id ...       | case_label -> char_lit
+...efault_opt case_list' stmt_list : char_lit   | char_lit : GIVE id - id ...       | match char_lit
+...list' } default_opt case_list' stmt_list :   | : GIVE id - id ; ...              | match :
+...t_list' } default_opt case_list' stmt_list   | GIVE id - id ; OPTION ...         | stmt_list -> stmt_list'
+..._list' } default_opt case_list' stmt_list'   | GIVE id - id ; OPTION ...         | stmt_list' -> stmt stmt_list'
+...' } default_opt case_list' stmt_list' stmt   | GIVE id - id ; OPTION ...         | stmt -> GIVE stmt''
+...ault_opt case_list' stmt_list' stmt'' GIVE   | GIVE id - id ; OPTION ...         | match GIVE
+...} default_opt case_list' stmt_list' stmt''   | id - id ; OPTION char_lit ...     | stmt'' -> expr ;
+...} default_opt case_list' stmt_list' ; expr   | id - id ; OPTION char_lit ...     | expr -> and_expr expr'
+...opt case_list' stmt_list' ; expr' and_expr   | id - id ; OPTION char_lit ...     | and_expr -> eq_expr and_expr'
+...list' stmt_list' ; expr' and_expr' eq_expr   | id - id ; OPTION char_lit ...     | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | id - id ; OPTION char_lit ...     | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id - id ; OPTION char_lit ...     | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id - id ; OPTION char_lit ...     | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id - id ; OPTION char_lit ...     | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id - id ; OPTION char_lit ...     | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id - id ; OPTION char_lit ...     | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | - id ; OPTION char_lit : ...      | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | - id ; OPTION char_lit : ...      | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | - id ; OPTION char_lit : ...      | add_expr' -> add_op mul_expr add_expr'
+..._expr' rel_expr' add_expr' mul_expr add_op   | - id ; OPTION char_lit : ...      | add_op -> -
+...r' eq_expr' rel_expr' add_expr' mul_expr -   | - id ; OPTION char_lit : ...      | match -
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ; OPTION char_lit : GIVE ...   | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ; OPTION char_lit : GIVE ...   | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ; OPTION char_lit : GIVE ...   | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ; OPTION char_lit : GIVE ...   | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ; OPTION char_lit : GIVE id ...   | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; OPTION char_lit : GIVE id ...   | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; OPTION char_lit : GIVE id ...   | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; OPTION char_lit : GIVE id ...   | rel_expr' -> eps
+...ist' stmt_list' ; expr' and_expr' eq_expr'   | ; OPTION char_lit : GIVE id ...   | eq_expr' -> eps
+...pt case_list' stmt_list' ; expr' and_expr'   | ; OPTION char_lit : GIVE id ...   | and_expr' -> eps
+... default_opt case_list' stmt_list' ; expr'   | ; OPTION char_lit : GIVE id ...   | expr' -> eps
+...ist' } default_opt case_list' stmt_list' ;   | ; OPTION char_lit : GIVE id ...   | match ;
+..._list' } default_opt case_list' stmt_list'   | OPTION char_lit : GIVE id * ...   | stmt_list' -> eps
+...ist' } stmt_list' } default_opt case_list'   | OPTION char_lit : GIVE id * ...   | case_list' -> case_clause case_list'
+...list' } default_opt case_list' case_clause   | OPTION char_lit : GIVE id * ...   | case_clause -> OPTION case_label : stmt_list
+...t case_list' stmt_list : case_label OPTION   | OPTION char_lit : GIVE id * ...   | match OPTION
+...ault_opt case_list' stmt_list : case_label   | char_lit : GIVE id * id ...       | case_label -> char_lit
+...efault_opt case_list' stmt_list : char_lit   | char_lit : GIVE id * id ...       | match char_lit
+...list' } default_opt case_list' stmt_list :   | : GIVE id * id ; ...              | match :
+...t_list' } default_opt case_list' stmt_list   | GIVE id * id ; OPTION ...         | stmt_list -> stmt_list'
+..._list' } default_opt case_list' stmt_list'   | GIVE id * id ; OPTION ...         | stmt_list' -> stmt stmt_list'
+...' } default_opt case_list' stmt_list' stmt   | GIVE id * id ; OPTION ...         | stmt -> GIVE stmt''
+...ault_opt case_list' stmt_list' stmt'' GIVE   | GIVE id * id ; OPTION ...         | match GIVE
+...} default_opt case_list' stmt_list' stmt''   | id * id ; OPTION char_lit ...     | stmt'' -> expr ;
+...} default_opt case_list' stmt_list' ; expr   | id * id ; OPTION char_lit ...     | expr -> and_expr expr'
+...opt case_list' stmt_list' ; expr' and_expr   | id * id ; OPTION char_lit ...     | and_expr -> eq_expr and_expr'
+...list' stmt_list' ; expr' and_expr' eq_expr   | id * id ; OPTION char_lit ...     | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | id * id ; OPTION char_lit ...     | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id * id ; OPTION char_lit ...     | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id * id ; OPTION char_lit ...     | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id * id ; OPTION char_lit ...     | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id * id ; OPTION char_lit ...     | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id * id ; OPTION char_lit ...     | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | * id ; OPTION char_lit : ...      | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | * id ; OPTION char_lit : ...      | mul_expr' -> mul_op unary mul_expr'
+...rel_expr' add_expr' mul_expr' unary mul_op   | * id ; OPTION char_lit : ...      | mul_op -> *
+...xpr' rel_expr' add_expr' mul_expr' unary *   | * id ; OPTION char_lit : ...      | match *
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ; OPTION char_lit : IF ...     | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ; OPTION char_lit : IF ...     | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ; OPTION char_lit : IF ...     | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ; OPTION char_lit : IF ( ...      | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; OPTION char_lit : IF ( ...      | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; OPTION char_lit : IF ( ...      | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; OPTION char_lit : IF ( ...      | rel_expr' -> eps
+...ist' stmt_list' ; expr' and_expr' eq_expr'   | ; OPTION char_lit : IF ( ...      | eq_expr' -> eps
+...pt case_list' stmt_list' ; expr' and_expr'   | ; OPTION char_lit : IF ( ...      | and_expr' -> eps
+... default_opt case_list' stmt_list' ; expr'   | ; OPTION char_lit : IF ( ...      | expr' -> eps
+...ist' } default_opt case_list' stmt_list' ;   | ; OPTION char_lit : IF ( ...      | match ;
+..._list' } default_opt case_list' stmt_list'   | OPTION char_lit : IF ( id ...     | stmt_list' -> eps
+...ist' } stmt_list' } default_opt case_list'   | OPTION char_lit : IF ( id ...     | case_list' -> case_clause case_list'
+...list' } default_opt case_list' case_clause   | OPTION char_lit : IF ( id ...     | case_clause -> OPTION case_label : stmt_list
+...t case_list' stmt_list : case_label OPTION   | OPTION char_lit : IF ( id ...     | match OPTION
+...ault_opt case_list' stmt_list : case_label   | char_lit : IF ( id == ...         | case_label -> char_lit
+...efault_opt case_list' stmt_list : char_lit   | char_lit : IF ( id == ...         | match char_lit
+...list' } default_opt case_list' stmt_list :   | : IF ( id == real_lit ...         | match :
+...t_list' } default_opt case_list' stmt_list   | IF ( id == real_lit ) ...         | stmt_list -> stmt_list'
+..._list' } default_opt case_list' stmt_list'   | IF ( id == real_lit ) ...         | stmt_list' -> stmt stmt_list'
+...' } default_opt case_list' stmt_list' stmt   | IF ( id == real_lit ) ...         | stmt -> if_stmt
+... default_opt case_list' stmt_list' if_stmt   | IF ( id == real_lit ) ...         | if_stmt -> IF ( expr ) stmt if_stmt'
+...list' stmt_list' if_stmt' stmt ) expr ( IF   | IF ( id == real_lit ) ...         | match IF
+...se_list' stmt_list' if_stmt' stmt ) expr (   | ( id == real_lit ) { ...          | match (
+...case_list' stmt_list' if_stmt' stmt ) expr   | id == real_lit ) { SHOW ...       | expr -> and_expr expr'
+... stmt_list' if_stmt' stmt ) expr' and_expr   | id == real_lit ) { SHOW ...       | and_expr -> eq_expr and_expr'
+...t' if_stmt' stmt ) expr' and_expr' eq_expr   | id == real_lit ) { SHOW ...       | eq_expr -> rel_expr eq_expr'
+...' stmt ) expr' and_expr' eq_expr' rel_expr   | id == real_lit ) { SHOW ...       | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id == real_lit ) { SHOW ...       | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id == real_lit ) { SHOW ...       | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id == real_lit ) { SHOW ...       | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id == real_lit ) { SHOW ...       | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id == real_lit ) { SHOW ...       | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | == real_lit ) { SHOW ( ...        | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | == real_lit ) { SHOW ( ...        | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | == real_lit ) { SHOW ( ...        | add_expr' -> eps
+... stmt ) expr' and_expr' eq_expr' rel_expr'   | == real_lit ) { SHOW ( ...        | rel_expr' -> eps
+...' if_stmt' stmt ) expr' and_expr' eq_expr'   | == real_lit ) { SHOW ( ...        | eq_expr' -> eq_op rel_expr eq_expr'
+... ) expr' and_expr' eq_expr' rel_expr eq_op   | == real_lit ) { SHOW ( ...        | eq_op -> ==
+...tmt ) expr' and_expr' eq_expr' rel_expr ==   | == real_lit ) { SHOW ( ...        | match ==
+...' stmt ) expr' and_expr' eq_expr' rel_expr   | real_lit ) { SHOW ( str_lit ...   | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | real_lit ) { SHOW ( str_lit ...   | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | real_lit ) { SHOW ( str_lit ...   | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | real_lit ) { SHOW ( str_lit ...   | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | real_lit ) { SHOW ( str_lit ...   | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | real_lit ) { SHOW ( str_lit ...   | literal -> real_lit
+...pr' rel_expr' add_expr' mul_expr' real_lit   | real_lit ) { SHOW ( str_lit ...   | match real_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) { SHOW ( str_lit ) ...          | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) { SHOW ( str_lit ) ...          | add_expr' -> eps
+... stmt ) expr' and_expr' eq_expr' rel_expr'   | ) { SHOW ( str_lit ) ...          | rel_expr' -> eps
+...' if_stmt' stmt ) expr' and_expr' eq_expr'   | ) { SHOW ( str_lit ) ...          | eq_expr' -> eps
+...stmt_list' if_stmt' stmt ) expr' and_expr'   | ) { SHOW ( str_lit ) ...          | and_expr' -> eps
+...ase_list' stmt_list' if_stmt' stmt ) expr'   | ) { SHOW ( str_lit ) ...          | expr' -> eps
+..._opt case_list' stmt_list' if_stmt' stmt )   | ) { SHOW ( str_lit ) ...          | match )
+...lt_opt case_list' stmt_list' if_stmt' stmt   | { SHOW ( str_lit ) ; ...          | stmt -> block
+...t_opt case_list' stmt_list' if_stmt' block   | { SHOW ( str_lit ) ; ...          | block -> { stmt_list }
+...se_list' stmt_list' if_stmt' } stmt_list {   | { SHOW ( str_lit ) ; ...          | match {
+...case_list' stmt_list' if_stmt' } stmt_list   | SHOW ( str_lit ) ; GIVE ...       | stmt_list -> stmt_list'
+...ase_list' stmt_list' if_stmt' } stmt_list'   | SHOW ( str_lit ) ; GIVE ...       | stmt_list' -> stmt stmt_list'
+...ist' stmt_list' if_stmt' } stmt_list' stmt   | SHOW ( str_lit ) ; GIVE ...       | stmt -> SHOW ( expr_list ) ;
+...if_stmt' } stmt_list' ; ) expr_list ( SHOW   | SHOW ( str_lit ) ; GIVE ...       | match SHOW
+...ist' if_stmt' } stmt_list' ; ) expr_list (   | ( str_lit ) ; GIVE real_lit ...   | match (
+..._list' if_stmt' } stmt_list' ; ) expr_list   | str_lit ) ; GIVE real_lit ; ...   | expr_list -> expr expr_list'
+... if_stmt' } stmt_list' ; ) expr_list' expr   | str_lit ) ; GIVE real_lit ; ...   | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit ) ; GIVE real_lit ; ...   | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit ) ; GIVE real_lit ; ...   | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit ) ; GIVE real_lit ; ...   | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit ) ; GIVE real_lit ; ...   | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit ) ; GIVE real_lit ; ...   | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit ) ; GIVE real_lit ; ...   | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit ) ; GIVE real_lit ; ...   | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit ) ; GIVE real_lit ; ...   | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit ) ; GIVE real_lit ; ...   | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; GIVE real_lit ; } ...         | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; GIVE real_lit ; } ...         | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; GIVE real_lit ; } ...         | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; GIVE real_lit ; } ...         | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; GIVE real_lit ; } ...         | and_expr' -> eps
+...if_stmt' } stmt_list' ; ) expr_list' expr'   | ) ; GIVE real_lit ; } ...         | expr' -> eps
+...list' if_stmt' } stmt_list' ; ) expr_list'   | ) ; GIVE real_lit ; } ...         | expr_list' -> eps
+...list' stmt_list' if_stmt' } stmt_list' ; )   | ) ; GIVE real_lit ; } ...         | match )
+...e_list' stmt_list' if_stmt' } stmt_list' ;   | ; GIVE real_lit ; } GIVE ...      | match ;
+...ase_list' stmt_list' if_stmt' } stmt_list'   | GIVE real_lit ; } GIVE id ...     | stmt_list' -> stmt stmt_list'
+...ist' stmt_list' if_stmt' } stmt_list' stmt   | GIVE real_lit ; } GIVE id ...     | stmt -> GIVE stmt''
+...mt_list' if_stmt' } stmt_list' stmt'' GIVE   | GIVE real_lit ; } GIVE id ...     | match GIVE
+...t' stmt_list' if_stmt' } stmt_list' stmt''   | real_lit ; } GIVE id / ...        | stmt'' -> expr ;
+...t' stmt_list' if_stmt' } stmt_list' ; expr   | real_lit ; } GIVE id / ...        | expr -> and_expr expr'
+...st' if_stmt' } stmt_list' ; expr' and_expr   | real_lit ; } GIVE id / ...        | and_expr -> eq_expr and_expr'
+...mt' } stmt_list' ; expr' and_expr' eq_expr   | real_lit ; } GIVE id / ...        | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | real_lit ; } GIVE id / ...        | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | real_lit ; } GIVE id / ...        | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | real_lit ; } GIVE id / ...        | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | real_lit ; } GIVE id / ...        | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | real_lit ; } GIVE id / ...        | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | real_lit ; } GIVE id / ...        | literal -> real_lit
+...pr' rel_expr' add_expr' mul_expr' real_lit   | real_lit ; } GIVE id / ...        | match real_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; } GIVE id / id ...              | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; } GIVE id / id ...              | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; } GIVE id / id ...              | rel_expr' -> eps
+...t' } stmt_list' ; expr' and_expr' eq_expr'   | ; } GIVE id / id ...              | eq_expr' -> eps
+...t' if_stmt' } stmt_list' ; expr' and_expr'   | ; } GIVE id / id ...              | and_expr' -> eps
+...' stmt_list' if_stmt' } stmt_list' ; expr'   | ; } GIVE id / id ...              | expr' -> eps
+...e_list' stmt_list' if_stmt' } stmt_list' ;   | ; } GIVE id / id ...              | match ;
+...ase_list' stmt_list' if_stmt' } stmt_list'   | } GIVE id / id ; ...              | stmt_list' -> eps
+...fault_opt case_list' stmt_list' if_stmt' }   | } GIVE id / id ; ...              | match }
+...default_opt case_list' stmt_list' if_stmt'   | GIVE id / id ; OTHERWISE ...      | if_stmt' -> eps
+..._list' } default_opt case_list' stmt_list'   | GIVE id / id ; OTHERWISE ...      | stmt_list' -> stmt stmt_list'
+...' } default_opt case_list' stmt_list' stmt   | GIVE id / id ; OTHERWISE ...      | stmt -> GIVE stmt''
+...ault_opt case_list' stmt_list' stmt'' GIVE   | GIVE id / id ; OTHERWISE ...      | match GIVE
+...} default_opt case_list' stmt_list' stmt''   | id / id ; OTHERWISE : ...         | stmt'' -> expr ;
+...} default_opt case_list' stmt_list' ; expr   | id / id ; OTHERWISE : ...         | expr -> and_expr expr'
+...opt case_list' stmt_list' ; expr' and_expr   | id / id ; OTHERWISE : ...         | and_expr -> eq_expr and_expr'
+...list' stmt_list' ; expr' and_expr' eq_expr   | id / id ; OTHERWISE : ...         | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | id / id ; OTHERWISE : ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id / id ; OTHERWISE : ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id / id ; OTHERWISE : ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id / id ; OTHERWISE : ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id / id ; OTHERWISE : ...         | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id / id ; OTHERWISE : ...         | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | / id ; OTHERWISE : SHOW ...       | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | / id ; OTHERWISE : SHOW ...       | mul_expr' -> mul_op unary mul_expr'
+...rel_expr' add_expr' mul_expr' unary mul_op   | / id ; OTHERWISE : SHOW ...       | mul_op -> /
+...xpr' rel_expr' add_expr' mul_expr' unary /   | / id ; OTHERWISE : SHOW ...       | match /
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ; OTHERWISE : SHOW ( ...       | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ; OTHERWISE : SHOW ( ...       | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ; OTHERWISE : SHOW ( ...       | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ; OTHERWISE : SHOW ( str_lit ...  | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; OTHERWISE : SHOW ( str_lit ...  | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; OTHERWISE : SHOW ( str_lit ...  | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; OTHERWISE : SHOW ( str_lit ...  | rel_expr' -> eps
+...ist' stmt_list' ; expr' and_expr' eq_expr'   | ; OTHERWISE : SHOW ( str_lit ...  | eq_expr' -> eps
+...pt case_list' stmt_list' ; expr' and_expr'   | ; OTHERWISE : SHOW ( str_lit ...  | and_expr' -> eps
+... default_opt case_list' stmt_list' ; expr'   | ; OTHERWISE : SHOW ( str_lit ...  | expr' -> eps
+...ist' } default_opt case_list' stmt_list' ;   | ; OTHERWISE : SHOW ( str_lit ...  | match ;
+..._list' } default_opt case_list' stmt_list'   | OTHERWISE : SHOW ( str_lit , ...  | stmt_list' -> eps
+...ist' } stmt_list' } default_opt case_list'   | OTHERWISE : SHOW ( str_lit , ...  | case_list' -> eps
+...ck global_list' } stmt_list' } default_opt   | OTHERWISE : SHOW ( str_lit , ...  | default_opt -> OTHERWISE : stmt_list
+...list' } stmt_list' } stmt_list : OTHERWISE   | OTHERWISE : SHOW ( str_lit , ...  | match OTHERWISE
+...ck global_list' } stmt_list' } stmt_list :   | : SHOW ( str_lit , id ...         | match :
+...lock global_list' } stmt_list' } stmt_list   | SHOW ( str_lit , id , ...         | stmt_list -> stmt_list'
+...ock global_list' } stmt_list' } stmt_list'   | SHOW ( str_lit , id , ...         | stmt_list' -> stmt stmt_list'
+...lobal_list' } stmt_list' } stmt_list' stmt   | SHOW ( str_lit , id , ...         | stmt -> SHOW ( expr_list ) ;
+...mt_list' } stmt_list' ; ) expr_list ( SHOW   | SHOW ( str_lit , id , ...         | match SHOW
+... } stmt_list' } stmt_list' ; ) expr_list (   | ( str_lit , id , str_lit ...      | match (
+...t' } stmt_list' } stmt_list' ; ) expr_list   | str_lit , id , str_lit ) ...      | expr_list -> expr expr_list'
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit , id , str_lit ) ...      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id , str_lit ) ...      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id , str_lit ) ...      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id , str_lit ) ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id , str_lit ) ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id , str_lit ) ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id , str_lit ) ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id , str_lit ) ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id , str_lit ) ...      | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id , str_lit ) ...      | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , str_lit ) ; ...            | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , str_lit ) ; ...            | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , str_lit ) ; ...            | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id , str_lit ) ; ...            | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id , str_lit ) ; ...            | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , id , str_lit ) ; ...            | expr' -> eps
+...' } stmt_list' } stmt_list' ; ) expr_list'   | , id , str_lit ) ; ...            | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , id , str_lit ) ; ...            | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | id , str_lit ) ; GIVE ...         | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id , str_lit ) ; GIVE ...         | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id , str_lit ) ; GIVE ...         | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , str_lit ) ; GIVE ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , str_lit ) ; GIVE ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , str_lit ) ; GIVE ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , str_lit ) ; GIVE ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , str_lit ) ; GIVE ...         | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , str_lit ) ; GIVE ...         | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , str_lit ) ; GIVE real_lit ...   | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , str_lit ) ; GIVE real_lit ...   | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , str_lit ) ; GIVE real_lit ...   | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , str_lit ) ; GIVE real_lit ...   | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , str_lit ) ; GIVE real_lit ...   | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , str_lit ) ; GIVE real_lit ...   | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , str_lit ) ; GIVE real_lit ...   | expr' -> eps
+...' } stmt_list' } stmt_list' ; ) expr_list'   | , str_lit ) ; GIVE real_lit ...   | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , str_lit ) ; GIVE real_lit ...   | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit ) ; GIVE real_lit ; ...   | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit ) ; GIVE real_lit ; ...   | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit ) ; GIVE real_lit ; ...   | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit ) ; GIVE real_lit ; ...   | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit ) ; GIVE real_lit ; ...   | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit ) ; GIVE real_lit ; ...   | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit ) ; GIVE real_lit ; ...   | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit ) ; GIVE real_lit ; ...   | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit ) ; GIVE real_lit ; ...   | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit ) ; GIVE real_lit ; ...   | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; GIVE real_lit ; } ...         | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; GIVE real_lit ; } ...         | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; GIVE real_lit ; } ...         | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; GIVE real_lit ; } ...         | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; GIVE real_lit ; } ...         | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | ) ; GIVE real_lit ; } ...         | expr' -> eps
+...' } stmt_list' } stmt_list' ; ) expr_list'   | ) ; GIVE real_lit ; } ...         | expr_list' -> eps
+...global_list' } stmt_list' } stmt_list' ; )   | ) ; GIVE real_lit ; } ...         | match )
+...k global_list' } stmt_list' } stmt_list' ;   | ; GIVE real_lit ; } } ...         | match ;
+...ock global_list' } stmt_list' } stmt_list'   | GIVE real_lit ; } } MAIN ...      | stmt_list' -> stmt stmt_list'
+...lobal_list' } stmt_list' } stmt_list' stmt   | GIVE real_lit ; } } MAIN ...      | stmt -> GIVE stmt''
+...ist' } stmt_list' } stmt_list' stmt'' GIVE   | GIVE real_lit ; } } MAIN ...      | match GIVE
+...bal_list' } stmt_list' } stmt_list' stmt''   | real_lit ; } } MAIN { ...         | stmt'' -> expr ;
+...bal_list' } stmt_list' } stmt_list' ; expr   | real_lit ; } } MAIN { ...         | expr -> and_expr expr'
+...} stmt_list' } stmt_list' ; expr' and_expr   | real_lit ; } } MAIN { ...         | and_expr -> eq_expr and_expr'
+...st' } stmt_list' ; expr' and_expr' eq_expr   | real_lit ; } } MAIN { ...         | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | real_lit ; } } MAIN { ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | real_lit ; } } MAIN { ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | real_lit ; } } MAIN { ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | real_lit ; } } MAIN { ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | real_lit ; } } MAIN { ...         | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | real_lit ; } } MAIN { ...         | literal -> real_lit
+...pr' rel_expr' add_expr' mul_expr' real_lit   | real_lit ; } } MAIN { ...         | match real_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; } } MAIN { TEXT ...             | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; } } MAIN { TEXT ...             | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; } } MAIN { TEXT ...             | rel_expr' -> eps
+...t' } stmt_list' ; expr' and_expr' eq_expr'   | ; } } MAIN { TEXT ...             | eq_expr' -> eps
+... stmt_list' } stmt_list' ; expr' and_expr'   | ; } } MAIN { TEXT ...             | and_expr' -> eps
+...al_list' } stmt_list' } stmt_list' ; expr'   | ; } } MAIN { TEXT ...             | expr' -> eps
+...k global_list' } stmt_list' } stmt_list' ;   | ; } } MAIN { TEXT ...             | match ;
+...ock global_list' } stmt_list' } stmt_list'   | } } MAIN { TEXT id ...            | stmt_list' -> eps
+$ } main_block global_list' } stmt_list' }      | } } MAIN { TEXT id ...            | match }
+$ } main_block global_list' } stmt_list'        | } MAIN { TEXT id ; ...            | stmt_list' -> eps
+$ } main_block global_list' }                   | } MAIN { TEXT id ; ...            | match }
+$ } main_block global_list'                     | MAIN { TEXT id ; SHOW ...         | global_list' -> eps
+$ } main_block                                  | MAIN { TEXT id ; SHOW ...         | main_block -> MAIN block
+$ } block MAIN                                  | MAIN { TEXT id ; SHOW ...         | match MAIN
+$ } block                                       | { TEXT id ; SHOW ( ...            | block -> { stmt_list }
+$ } } stmt_list {                               | { TEXT id ; SHOW ( ...            | match {
+$ } } stmt_list                                 | TEXT id ; SHOW ( str_lit ...      | stmt_list -> stmt_list'
+$ } } stmt_list'                                | TEXT id ; SHOW ( str_lit ...      | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | TEXT id ; SHOW ( str_lit ...      | stmt -> var_decl
+$ } } stmt_list' var_decl                       | TEXT id ; SHOW ( str_lit ...      | var_decl -> type declarator_list ;
+$ } } stmt_list' ; declarator_list type         | TEXT id ; SHOW ( str_lit ...      | type -> TEXT
+$ } } stmt_list' ; declarator_list TEXT         | TEXT id ; SHOW ( str_lit ...      | match TEXT
+$ } } stmt_list' ; declarator_list              | id ; SHOW ( str_lit ) ...         | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id ; SHOW ( str_lit ) ...         | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id ; SHOW ( str_lit ) ...         | match id
+... stmt_list' ; declarator_list' declarator'   | ; SHOW ( str_lit ) ; ...          | declarator' -> eps
+$ } } stmt_list' ; declarator_list'             | ; SHOW ( str_lit ) ; ...          | declarator_list' -> eps
+$ } } stmt_list' ;                              | ; SHOW ( str_lit ) ; ...          | match ;
+$ } } stmt_list'                                | SHOW ( str_lit ) ; ASK ...        | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | SHOW ( str_lit ) ; ASK ...        | stmt -> SHOW ( expr_list ) ;
+$ } } stmt_list' ; ) expr_list ( SHOW           | SHOW ( str_lit ) ; ASK ...        | match SHOW
+$ } } stmt_list' ; ) expr_list (                | ( str_lit ) ; ASK ( ...           | match (
+$ } } stmt_list' ; ) expr_list                  | str_lit ) ; ASK ( id ...          | expr_list -> expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr            | str_lit ) ; ASK ( id ...          | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit ) ; ASK ( id ...          | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit ) ; ASK ( id ...          | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit ) ; ASK ( id ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit ) ; ASK ( id ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit ) ; ASK ( id ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit ) ; ASK ( id ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit ) ; ASK ( id ...          | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit ) ; ASK ( id ...          | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit ) ; ASK ( id ...          | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; ASK ( id ) ...                | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; ASK ( id ) ...                | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; ASK ( id ) ...                | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; ASK ( id ) ...                | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; ASK ( id ) ...                | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | ) ; ASK ( id ) ...                | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | ) ; ASK ( id ) ...                | expr_list' -> eps
+$ } } stmt_list' ; )                            | ) ; ASK ( id ) ...                | match )
+$ } } stmt_list' ;                              | ; ASK ( id ) ; ...                | match ;
+$ } } stmt_list'                                | ASK ( id ) ; SHOW ...             | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | ASK ( id ) ; SHOW ...             | stmt -> ASK ( lvalue_list ) ;
+$ } } stmt_list' ; ) lvalue_list ( ASK          | ASK ( id ) ; SHOW ...             | match ASK
+$ } } stmt_list' ; ) lvalue_list (              | ( id ) ; SHOW ( ...               | match (
+$ } } stmt_list' ; ) lvalue_list                | id ) ; SHOW ( str_lit ...         | lvalue_list -> lvalue lvalue_list'
+$ } } stmt_list' ; ) lvalue_list' lvalue        | id ) ; SHOW ( str_lit ...         | lvalue -> id lvalue'
+$ } } stmt_list' ; ) lvalue_list' lvalue' id    | id ) ; SHOW ( str_lit ...         | match id
+$ } } stmt_list' ; ) lvalue_list' lvalue'       | ) ; SHOW ( str_lit , ...          | lvalue' -> eps
+$ } } stmt_list' ; ) lvalue_list'               | ) ; SHOW ( str_lit , ...          | lvalue_list' -> eps
+$ } } stmt_list' ; )                            | ) ; SHOW ( str_lit , ...          | match )
+$ } } stmt_list' ;                              | ; SHOW ( str_lit , id ...         | match ;
+$ } } stmt_list'                                | SHOW ( str_lit , id , ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | SHOW ( str_lit , id , ...         | stmt -> SHOW ( expr_list ) ;
+$ } } stmt_list' ; ) expr_list ( SHOW           | SHOW ( str_lit , id , ...         | match SHOW
+$ } } stmt_list' ; ) expr_list (                | ( str_lit , id , str_lit ...      | match (
+$ } } stmt_list' ; ) expr_list                  | str_lit , id , str_lit ) ...      | expr_list -> expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr            | str_lit , id , str_lit ) ...      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id , str_lit ) ...      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id , str_lit ) ...      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id , str_lit ) ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id , str_lit ) ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id , str_lit ) ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id , str_lit ) ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id , str_lit ) ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id , str_lit ) ...      | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id , str_lit ) ...      | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , str_lit ) ; ...            | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , str_lit ) ; ...            | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , str_lit ) ; ...            | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id , str_lit ) ; ...            | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id , str_lit ) ; ...            | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | , id , str_lit ) ; ...            | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | , id , str_lit ) ; ...            | expr_list' -> , expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr ,          | , id , str_lit ) ; ...            | match ,
+$ } } stmt_list' ; ) expr_list' expr            | id , str_lit ) ; NUM ...          | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id , str_lit ) ; NUM ...          | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id , str_lit ) ; NUM ...          | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , str_lit ) ; NUM ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , str_lit ) ; NUM ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , str_lit ) ; NUM ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , str_lit ) ; NUM ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , str_lit ) ; NUM ...          | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , str_lit ) ; NUM ...          | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , str_lit ) ; NUM id ...          | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , str_lit ) ; NUM id ...          | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , str_lit ) ; NUM id ...          | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , str_lit ) ; NUM id ...          | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , str_lit ) ; NUM id ...          | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , str_lit ) ; NUM id ...          | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | , str_lit ) ; NUM id ...          | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | , str_lit ) ; NUM id ...          | expr_list' -> , expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr ,          | , str_lit ) ; NUM id ...          | match ,
+$ } } stmt_list' ; ) expr_list' expr            | str_lit ) ; NUM id ; ...          | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit ) ; NUM id ; ...          | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit ) ; NUM id ; ...          | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit ) ; NUM id ; ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit ) ; NUM id ; ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit ) ; NUM id ; ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit ) ; NUM id ; ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit ) ; NUM id ; ...          | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit ) ; NUM id ; ...          | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit ) ; NUM id ; ...          | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; NUM id ; ASK ...              | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; NUM id ; ASK ...              | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; NUM id ; ASK ...              | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; NUM id ; ASK ...              | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; NUM id ; ASK ...              | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | ) ; NUM id ; ASK ...              | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | ) ; NUM id ; ASK ...              | expr_list' -> eps
+$ } } stmt_list' ; )                            | ) ; NUM id ; ASK ...              | match )
+$ } } stmt_list' ;                              | ; NUM id ; ASK ( ...              | match ;
+$ } } stmt_list'                                | NUM id ; ASK ( id ...             | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | NUM id ; ASK ( id ...             | stmt -> var_decl
+$ } } stmt_list' var_decl                       | NUM id ; ASK ( id ...             | var_decl -> type declarator_list ;
+$ } } stmt_list' ; declarator_list type         | NUM id ; ASK ( id ...             | type -> NUM
+$ } } stmt_list' ; declarator_list NUM          | NUM id ; ASK ( id ...             | match NUM
+$ } } stmt_list' ; declarator_list              | id ; ASK ( id ) ...               | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id ; ASK ( id ) ...               | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id ; ASK ( id ) ...               | match id
+... stmt_list' ; declarator_list' declarator'   | ; ASK ( id ) ; ...                | declarator' -> eps
+$ } } stmt_list' ; declarator_list'             | ; ASK ( id ) ; ...                | declarator_list' -> eps
+$ } } stmt_list' ;                              | ; ASK ( id ) ; ...                | match ;
+$ } } stmt_list'                                | ASK ( id ) ; REAL ...             | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | ASK ( id ) ; REAL ...             | stmt -> ASK ( lvalue_list ) ;
+$ } } stmt_list' ; ) lvalue_list ( ASK          | ASK ( id ) ; REAL ...             | match ASK
+$ } } stmt_list' ; ) lvalue_list (              | ( id ) ; REAL id ...              | match (
+$ } } stmt_list' ; ) lvalue_list                | id ) ; REAL id = ...              | lvalue_list -> lvalue lvalue_list'
+$ } } stmt_list' ; ) lvalue_list' lvalue        | id ) ; REAL id = ...              | lvalue -> id lvalue'
+$ } } stmt_list' ; ) lvalue_list' lvalue' id    | id ) ; REAL id = ...              | match id
+$ } } stmt_list' ; ) lvalue_list' lvalue'       | ) ; REAL id = real_lit ...        | lvalue' -> eps
+$ } } stmt_list' ; ) lvalue_list'               | ) ; REAL id = real_lit ...        | lvalue_list' -> eps
+$ } } stmt_list' ; )                            | ) ; REAL id = real_lit ...        | match )
+$ } } stmt_list' ;                              | ; REAL id = real_lit ; ...        | match ;
+$ } } stmt_list'                                | REAL id = real_lit ; FOR ...      | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | REAL id = real_lit ; FOR ...      | stmt -> var_decl
+$ } } stmt_list' var_decl                       | REAL id = real_lit ; FOR ...      | var_decl -> type declarator_list ;
+$ } } stmt_list' ; declarator_list type         | REAL id = real_lit ; FOR ...      | type -> REAL
+$ } } stmt_list' ; declarator_list REAL         | REAL id = real_lit ; FOR ...      | match REAL
+$ } } stmt_list' ; declarator_list              | id = real_lit ; FOR ( ...         | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id = real_lit ; FOR ( ...         | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id = real_lit ; FOR ( ...         | match id
+... stmt_list' ; declarator_list' declarator'   | = real_lit ; FOR ( NUM ...        | declarator' -> = expr
+$ } } stmt_list' ; declarator_list' expr =      | = real_lit ; FOR ( NUM ...        | match =
+$ } } stmt_list' ; declarator_list' expr        | real_lit ; FOR ( NUM id ...       | expr -> and_expr expr'
+...mt_list' ; declarator_list' expr' and_expr   | real_lit ; FOR ( NUM id ...       | and_expr -> eq_expr and_expr'
+...; declarator_list' expr' and_expr' eq_expr   | real_lit ; FOR ( NUM id ...       | eq_expr -> rel_expr eq_expr'
+...or_list' expr' and_expr' eq_expr' rel_expr   | real_lit ; FOR ( NUM id ...       | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | real_lit ; FOR ( NUM id ...       | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | real_lit ; FOR ( NUM id ...       | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | real_lit ; FOR ( NUM id ...       | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | real_lit ; FOR ( NUM id ...       | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | real_lit ; FOR ( NUM id ...       | literal -> real_lit
+...pr' rel_expr' add_expr' mul_expr' real_lit   | real_lit ; FOR ( NUM id ...       | match real_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; FOR ( NUM id = ...              | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; FOR ( NUM id = ...              | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ; FOR ( NUM id = ...              | rel_expr' -> eps
+... declarator_list' expr' and_expr' eq_expr'   | ; FOR ( NUM id = ...              | eq_expr' -> eps
+...t_list' ; declarator_list' expr' and_expr'   | ; FOR ( NUM id = ...              | and_expr' -> eps
+$ } } stmt_list' ; declarator_list' expr'       | ; FOR ( NUM id = ...              | expr' -> eps
+$ } } stmt_list' ; declarator_list'             | ; FOR ( NUM id = ...              | declarator_list' -> eps
+$ } } stmt_list' ;                              | ; FOR ( NUM id = ...              | match ;
+$ } } stmt_list'                                | FOR ( NUM id = num_lit ...        | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | FOR ( NUM id = num_lit ...        | stmt -> for_stmt
+$ } } stmt_list' for_stmt                       | FOR ( NUM id = num_lit ...        | for_stmt -> FOR ( for_init ; expr ; for_update ) stmt
+... stmt ) for_update ; expr ; for_init ( FOR   | FOR ( NUM id = num_lit ...        | match FOR
+...ist' stmt ) for_update ; expr ; for_init (   | ( NUM id = num_lit ; ...          | match (
+..._list' stmt ) for_update ; expr ; for_init   | NUM id = num_lit ; id ...         | for_init -> type declarator_list
+...) for_update ; expr ; declarator_list type   | NUM id = num_lit ; id ...         | type -> NUM
+... ) for_update ; expr ; declarator_list NUM   | NUM id = num_lit ; id ...         | match NUM
+...stmt ) for_update ; expr ; declarator_list   | id = num_lit ; id <= ...          | declarator_list -> declarator declarator_list'
+...pdate ; expr ; declarator_list' declarator   | id = num_lit ; id <= ...          | declarator -> id declarator'
+...e ; expr ; declarator_list' declarator' id   | id = num_lit ; id <= ...          | match id
+...date ; expr ; declarator_list' declarator'   | = num_lit ; id <= id ...          | declarator' -> = expr
+...or_update ; expr ; declarator_list' expr =   | = num_lit ; id <= id ...          | match =
+... for_update ; expr ; declarator_list' expr   | num_lit ; id <= id ; ...          | expr -> and_expr expr'
+...e ; expr ; declarator_list' expr' and_expr   | num_lit ; id <= id ; ...          | and_expr -> eq_expr and_expr'
+...; declarator_list' expr' and_expr' eq_expr   | num_lit ; id <= id ; ...          | eq_expr -> rel_expr eq_expr'
+...or_list' expr' and_expr' eq_expr' rel_expr   | num_lit ; id <= id ; ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | num_lit ; id <= id ; ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | num_lit ; id <= id ; ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | num_lit ; id <= id ; ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | num_lit ; id <= id ; ...          | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | num_lit ; id <= id ; ...          | literal -> num_lit
+...xpr' rel_expr' add_expr' mul_expr' num_lit   | num_lit ; id <= id ; ...          | match num_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; id <= id ; id ...               | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; id <= id ; id ...               | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ; id <= id ; id ...               | rel_expr' -> eps
+... declarator_list' expr' and_expr' eq_expr'   | ; id <= id ; id ...               | eq_expr' -> eps
+... ; expr ; declarator_list' expr' and_expr'   | ; id <= id ; id ...               | and_expr' -> eps
+...for_update ; expr ; declarator_list' expr'   | ; id <= id ; id ...               | expr' -> eps
+...tmt ) for_update ; expr ; declarator_list'   | ; id <= id ; id ...               | declarator_list' -> eps
+$ } } stmt_list' stmt ) for_update ; expr ;     | ; id <= id ; id ...               | match ;
+$ } } stmt_list' stmt ) for_update ; expr       | id <= id ; id ++ ...              | expr -> and_expr expr'
+...t_list' stmt ) for_update ; expr' and_expr   | id <= id ; id ++ ...              | and_expr -> eq_expr and_expr'
+...tmt ) for_update ; expr' and_expr' eq_expr   | id <= id ; id ++ ...              | eq_expr -> rel_expr eq_expr'
+...update ; expr' and_expr' eq_expr' rel_expr   | id <= id ; id ++ ...              | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id <= id ; id ++ ...              | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id <= id ; id ++ ...              | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id <= id ; id ++ ...              | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id <= id ; id ++ ...              | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id <= id ; id ++ ...              | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | <= id ; id ++ ) ...               | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | <= id ; id ++ ) ...               | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | <= id ; id ++ ) ...               | add_expr' -> eps
+...pdate ; expr' and_expr' eq_expr' rel_expr'   | <= id ; id ++ ) ...               | rel_expr' -> rel_op add_expr
+...; expr' and_expr' eq_expr' add_expr rel_op   | <= id ; id ++ ) ...               | rel_op -> <=
+...ate ; expr' and_expr' eq_expr' add_expr <=   | <= id ; id ++ ) ...               | match <=
+...update ; expr' and_expr' eq_expr' add_expr   | id ; id ++ ) { ...                | add_expr -> mul_expr add_expr'
+...xpr' and_expr' eq_expr' add_expr' mul_expr   | id ; id ++ ) { ...                | mul_expr -> unary mul_expr'
+...d_expr' eq_expr' add_expr' mul_expr' unary   | id ; id ++ ) { ...                | unary -> primary
+...expr' eq_expr' add_expr' mul_expr' primary   | id ; id ++ ) { ...                | primary -> id primary'
+...' eq_expr' add_expr' mul_expr' primary' id   | id ; id ++ ) { ...                | match id
+...xpr' eq_expr' add_expr' mul_expr' primary'   | ; id ++ ) { REAL ...              | primary' -> eps
+...pr' and_expr' eq_expr' add_expr' mul_expr'   | ; id ++ ) { REAL ...              | mul_expr' -> eps
+...pdate ; expr' and_expr' eq_expr' add_expr'   | ; id ++ ) { REAL ...              | add_expr' -> eps
+...mt ) for_update ; expr' and_expr' eq_expr'   | ; id ++ ) { REAL ...              | eq_expr' -> eps
+..._list' stmt ) for_update ; expr' and_expr'   | ; id ++ ) { REAL ...              | and_expr' -> eps
+$ } } stmt_list' stmt ) for_update ; expr'      | ; id ++ ) { REAL ...              | expr' -> eps
+$ } } stmt_list' stmt ) for_update ;            | ; id ++ ) { REAL ...              | match ;
+$ } } stmt_list' stmt ) for_update              | id ++ ) { REAL id ...             | for_update -> id for_update'
+$ } } stmt_list' stmt ) for_update' id          | id ++ ) { REAL id ...             | match id
+$ } } stmt_list' stmt ) for_update'             | ++ ) { REAL id , ...              | for_update' -> ++
+$ } } stmt_list' stmt ) ++                      | ++ ) { REAL id , ...              | match ++
+$ } } stmt_list' stmt )                         | ) { REAL id , id ...              | match )
+$ } } stmt_list' stmt                           | { REAL id , id ; ...              | stmt -> block
+$ } } stmt_list' block                          | { REAL id , id ; ...              | block -> { stmt_list }
+$ } } stmt_list' } stmt_list {                  | { REAL id , id ; ...              | match {
+$ } } stmt_list' } stmt_list                    | REAL id , id ; LETTER ...         | stmt_list -> stmt_list'
+$ } } stmt_list' } stmt_list'                   | REAL id , id ; LETTER ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | REAL id , id ; LETTER ...         | stmt -> var_decl
+$ } } stmt_list' } stmt_list' var_decl          | REAL id , id ; LETTER ...         | var_decl -> type declarator_list ;
+..._list' } stmt_list' ; declarator_list type   | REAL id , id ; LETTER ...         | type -> REAL
+..._list' } stmt_list' ; declarator_list REAL   | REAL id , id ; LETTER ...         | match REAL
+... stmt_list' } stmt_list' ; declarator_list   | id , id ; LETTER id ...           | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id , id ; LETTER id ...           | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id , id ; LETTER id ...           | match id
+... stmt_list' ; declarator_list' declarator'   | , id ; LETTER id ; ...            | declarator' -> eps
+...stmt_list' } stmt_list' ; declarator_list'   | , id ; LETTER id ; ...            | declarator_list' -> , declarator declarator_list'
+...stmt_list' ; declarator_list' declarator ,   | , id ; LETTER id ; ...            | match ,
+...} stmt_list' ; declarator_list' declarator   | id ; LETTER id ; SHOW ...         | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id ; LETTER id ; SHOW ...         | match id
+... stmt_list' ; declarator_list' declarator'   | ; LETTER id ; SHOW ( ...          | declarator' -> eps
+...stmt_list' } stmt_list' ; declarator_list'   | ; LETTER id ; SHOW ( ...          | declarator_list' -> eps
+$ } } stmt_list' } stmt_list' ;                 | ; LETTER id ; SHOW ( ...          | match ;
+$ } } stmt_list' } stmt_list'                   | LETTER id ; SHOW ( str_lit ...    | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | LETTER id ; SHOW ( str_lit ...    | stmt -> var_decl
+$ } } stmt_list' } stmt_list' var_decl          | LETTER id ; SHOW ( str_lit ...    | var_decl -> type declarator_list ;
+..._list' } stmt_list' ; declarator_list type   | LETTER id ; SHOW ( str_lit ...    | type -> LETTER
+...ist' } stmt_list' ; declarator_list LETTER   | LETTER id ; SHOW ( str_lit ...    | match LETTER
+... stmt_list' } stmt_list' ; declarator_list   | id ; SHOW ( str_lit , ...         | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id ; SHOW ( str_lit , ...         | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id ; SHOW ( str_lit , ...         | match id
+... stmt_list' ; declarator_list' declarator'   | ; SHOW ( str_lit , id ...         | declarator' -> eps
+...stmt_list' } stmt_list' ; declarator_list'   | ; SHOW ( str_lit , id ...         | declarator_list' -> eps
+$ } } stmt_list' } stmt_list' ;                 | ; SHOW ( str_lit , id ...         | match ;
+$ } } stmt_list' } stmt_list'                   | SHOW ( str_lit , id , ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | SHOW ( str_lit , id , ...         | stmt -> SHOW ( expr_list ) ;
+...mt_list' } stmt_list' ; ) expr_list ( SHOW   | SHOW ( str_lit , id , ...         | match SHOW
+$ } } stmt_list' } stmt_list' ; ) expr_list (   | ( str_lit , id , str_lit ...      | match (
+$ } } stmt_list' } stmt_list' ; ) expr_list     | str_lit , id , str_lit ) ...      | expr_list -> expr expr_list'
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit , id , str_lit ) ...      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id , str_lit ) ...      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id , str_lit ) ...      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id , str_lit ) ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id , str_lit ) ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id , str_lit ) ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id , str_lit ) ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id , str_lit ) ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id , str_lit ) ...      | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id , str_lit ) ...      | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , str_lit ) ; ...            | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , str_lit ) ; ...            | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , str_lit ) ; ...            | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id , str_lit ) ; ...            | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id , str_lit ) ; ...            | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , id , str_lit ) ; ...            | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , id , str_lit ) ; ...            | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , id , str_lit ) ; ...            | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | id , str_lit ) ; ASK ...          | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id , str_lit ) ; ASK ...          | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id , str_lit ) ; ASK ...          | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , str_lit ) ; ASK ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , str_lit ) ; ASK ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , str_lit ) ; ASK ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , str_lit ) ; ASK ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , str_lit ) ; ASK ...          | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , str_lit ) ; ASK ...          | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , str_lit ) ; ASK ( ...           | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , str_lit ) ; ASK ( ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , str_lit ) ; ASK ( ...           | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , str_lit ) ; ASK ( ...           | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , str_lit ) ; ASK ( ...           | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , str_lit ) ; ASK ( ...           | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , str_lit ) ; ASK ( ...           | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , str_lit ) ; ASK ( ...           | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , str_lit ) ; ASK ( ...           | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit ) ; ASK ( id ...          | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit ) ; ASK ( id ...          | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit ) ; ASK ( id ...          | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit ) ; ASK ( id ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit ) ; ASK ( id ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit ) ; ASK ( id ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit ) ; ASK ( id ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit ) ; ASK ( id ...          | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit ) ; ASK ( id ...          | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit ) ; ASK ( id ...          | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; ASK ( id , ...                | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; ASK ( id , ...                | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; ASK ( id , ...                | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; ASK ( id , ...                | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; ASK ( id , ...                | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | ) ; ASK ( id , ...                | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | ) ; ASK ( id , ...                | expr_list' -> eps
+$ } } stmt_list' } stmt_list' ; )               | ) ; ASK ( id , ...                | match )
+$ } } stmt_list' } stmt_list' ;                 | ; ASK ( id , id ...               | match ;
+$ } } stmt_list' } stmt_list'                   | ASK ( id , id , ...               | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | ASK ( id , id , ...               | stmt -> ASK ( lvalue_list ) ;
+...t_list' } stmt_list' ; ) lvalue_list ( ASK   | ASK ( id , id , ...               | match ASK
+... stmt_list' } stmt_list' ; ) lvalue_list (   | ( id , id , id ...                | match (
+$ } } stmt_list' } stmt_list' ; ) lvalue_list   | id , id , id ) ...                | lvalue_list -> lvalue lvalue_list'
+...list' } stmt_list' ; ) lvalue_list' lvalue   | id , id , id ) ...                | lvalue -> id lvalue'
+...' } stmt_list' ; ) lvalue_list' lvalue' id   | id , id , id ) ...                | match id
+...ist' } stmt_list' ; ) lvalue_list' lvalue'   | , id , id ) ; ...                 | lvalue' -> eps
+...} stmt_list' } stmt_list' ; ) lvalue_list'   | , id , id ) ; ...                 | lvalue_list' -> , lvalue lvalue_list'
+...st' } stmt_list' ; ) lvalue_list' lvalue ,   | , id , id ) ; ...                 | match ,
+...list' } stmt_list' ; ) lvalue_list' lvalue   | id , id ) ; REAL ...              | lvalue -> id lvalue'
+...' } stmt_list' ; ) lvalue_list' lvalue' id   | id , id ) ; REAL ...              | match id
+...ist' } stmt_list' ; ) lvalue_list' lvalue'   | , id ) ; REAL id ...              | lvalue' -> eps
+...} stmt_list' } stmt_list' ; ) lvalue_list'   | , id ) ; REAL id ...              | lvalue_list' -> , lvalue lvalue_list'
+...st' } stmt_list' ; ) lvalue_list' lvalue ,   | , id ) ; REAL id ...              | match ,
+...list' } stmt_list' ; ) lvalue_list' lvalue   | id ) ; REAL id = ...              | lvalue -> id lvalue'
+...' } stmt_list' ; ) lvalue_list' lvalue' id   | id ) ; REAL id = ...              | match id
+...ist' } stmt_list' ; ) lvalue_list' lvalue'   | ) ; REAL id = id ...              | lvalue' -> eps
+...} stmt_list' } stmt_list' ; ) lvalue_list'   | ) ; REAL id = id ...              | lvalue_list' -> eps
+$ } } stmt_list' } stmt_list' ; )               | ) ; REAL id = id ...              | match )
+$ } } stmt_list' } stmt_list' ;                 | ; REAL id = id ( ...              | match ;
+$ } } stmt_list' } stmt_list'                   | REAL id = id ( id ...             | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | REAL id = id ( id ...             | stmt -> var_decl
+$ } } stmt_list' } stmt_list' var_decl          | REAL id = id ( id ...             | var_decl -> type declarator_list ;
+..._list' } stmt_list' ; declarator_list type   | REAL id = id ( id ...             | type -> REAL
+..._list' } stmt_list' ; declarator_list REAL   | REAL id = id ( id ...             | match REAL
+... stmt_list' } stmt_list' ; declarator_list   | id = id ( id , ...                | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id = id ( id , ...                | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id = id ( id , ...                | match id
+... stmt_list' ; declarator_list' declarator'   | = id ( id , id ...                | declarator' -> = expr
+...st' } stmt_list' ; declarator_list' expr =   | = id ( id , id ...                | match =
+...list' } stmt_list' ; declarator_list' expr   | id ( id , id , ...                | expr -> and_expr expr'
+...mt_list' ; declarator_list' expr' and_expr   | id ( id , id , ...                | and_expr -> eq_expr and_expr'
+...; declarator_list' expr' and_expr' eq_expr   | id ( id , id , ...                | eq_expr -> rel_expr eq_expr'
+...or_list' expr' and_expr' eq_expr' rel_expr   | id ( id , id , ...                | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ( id , id , ...                | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ( id , id , ...                | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ( id , id , ...                | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ( id , id , ...                | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ( id , id , ...                | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ( id , id , id ...                | primary' -> ( arg_opt )
+... rel_expr' add_expr' mul_expr' ) arg_opt (   | ( id , id , id ...                | match (
+...r' rel_expr' add_expr' mul_expr' ) arg_opt   | id , id , id ) ...                | arg_opt -> expr_list
+... rel_expr' add_expr' mul_expr' ) expr_list   | id , id , id ) ...                | expr_list -> expr expr_list'
+...xpr' add_expr' mul_expr' ) expr_list' expr   | id , id , id ) ...                | expr -> and_expr expr'
+...xpr' mul_expr' ) expr_list' expr' and_expr   | id , id , id ) ...                | and_expr -> eq_expr and_expr'
+...expr' ) expr_list' expr' and_expr' eq_expr   | id , id , id ) ...                | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , id , id ) ...                | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , id , id ) ...                | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , id , id ) ...                | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , id , id ) ...                | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , id , id ) ...                | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , id , id ) ...                | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , id , id ) ; ...                 | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , id ) ; ...                 | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , id ) ; ...                 | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , id ) ; ...                 | rel_expr' -> eps
+...xpr' ) expr_list' expr' and_expr' eq_expr'   | , id , id ) ; ...                 | eq_expr' -> eps
+...pr' mul_expr' ) expr_list' expr' and_expr'   | , id , id ) ; ...                 | and_expr' -> eps
+...pr' add_expr' mul_expr' ) expr_list' expr'   | , id , id ) ; ...                 | expr' -> eps
+...rel_expr' add_expr' mul_expr' ) expr_list'   | , id , id ) ; ...                 | expr_list' -> , expr expr_list'
+...r' add_expr' mul_expr' ) expr_list' expr ,   | , id , id ) ; ...                 | match ,
+...xpr' add_expr' mul_expr' ) expr_list' expr   | id , id ) ; SHOW ...              | expr -> and_expr expr'
+...xpr' mul_expr' ) expr_list' expr' and_expr   | id , id ) ; SHOW ...              | and_expr -> eq_expr and_expr'
+...expr' ) expr_list' expr' and_expr' eq_expr   | id , id ) ; SHOW ...              | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , id ) ; SHOW ...              | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , id ) ; SHOW ...              | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , id ) ; SHOW ...              | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , id ) ; SHOW ...              | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , id ) ; SHOW ...              | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , id ) ; SHOW ...              | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , id ) ; SHOW ( ...               | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id ) ; SHOW ( ...               | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id ) ; SHOW ( ...               | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id ) ; SHOW ( ...               | rel_expr' -> eps
+...xpr' ) expr_list' expr' and_expr' eq_expr'   | , id ) ; SHOW ( ...               | eq_expr' -> eps
+...pr' mul_expr' ) expr_list' expr' and_expr'   | , id ) ; SHOW ( ...               | and_expr' -> eps
+...pr' add_expr' mul_expr' ) expr_list' expr'   | , id ) ; SHOW ( ...               | expr' -> eps
+...rel_expr' add_expr' mul_expr' ) expr_list'   | , id ) ; SHOW ( ...               | expr_list' -> , expr expr_list'
+...r' add_expr' mul_expr' ) expr_list' expr ,   | , id ) ; SHOW ( ...               | match ,
+...xpr' add_expr' mul_expr' ) expr_list' expr   | id ) ; SHOW ( str_lit ...         | expr -> and_expr expr'
+...xpr' mul_expr' ) expr_list' expr' and_expr   | id ) ; SHOW ( str_lit ...         | and_expr -> eq_expr and_expr'
+...expr' ) expr_list' expr' and_expr' eq_expr   | id ) ; SHOW ( str_lit ...         | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id ) ; SHOW ( str_lit ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ) ; SHOW ( str_lit ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ) ; SHOW ( str_lit ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ) ; SHOW ( str_lit ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ) ; SHOW ( str_lit ...         | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ) ; SHOW ( str_lit ...         | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ) ; SHOW ( str_lit , ...          | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; SHOW ( str_lit , ...          | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; SHOW ( str_lit , ...          | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; SHOW ( str_lit , ...          | rel_expr' -> eps
+...xpr' ) expr_list' expr' and_expr' eq_expr'   | ) ; SHOW ( str_lit , ...          | eq_expr' -> eps
+...pr' mul_expr' ) expr_list' expr' and_expr'   | ) ; SHOW ( str_lit , ...          | and_expr' -> eps
+...pr' add_expr' mul_expr' ) expr_list' expr'   | ) ; SHOW ( str_lit , ...          | expr' -> eps
+...rel_expr' add_expr' mul_expr' ) expr_list'   | ) ; SHOW ( str_lit , ...          | expr_list' -> eps
+...' eq_expr' rel_expr' add_expr' mul_expr' )   | ) ; SHOW ( str_lit , ...          | match )
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; SHOW ( str_lit , id ...         | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; SHOW ( str_lit , id ...         | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ; SHOW ( str_lit , id ...         | rel_expr' -> eps
+... declarator_list' expr' and_expr' eq_expr'   | ; SHOW ( str_lit , id ...         | eq_expr' -> eps
+...t_list' ; declarator_list' expr' and_expr'   | ; SHOW ( str_lit , id ...         | and_expr' -> eps
+...ist' } stmt_list' ; declarator_list' expr'   | ; SHOW ( str_lit , id ...         | expr' -> eps
+...stmt_list' } stmt_list' ; declarator_list'   | ; SHOW ( str_lit , id ...         | declarator_list' -> eps
+$ } } stmt_list' } stmt_list' ;                 | ; SHOW ( str_lit , id ...         | match ;
+$ } } stmt_list' } stmt_list'                   | SHOW ( str_lit , id , ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | SHOW ( str_lit , id , ...         | stmt -> SHOW ( expr_list ) ;
+...mt_list' } stmt_list' ; ) expr_list ( SHOW   | SHOW ( str_lit , id , ...         | match SHOW
+$ } } stmt_list' } stmt_list' ; ) expr_list (   | ( str_lit , id , str_lit ...      | match (
+$ } } stmt_list' } stmt_list' ; ) expr_list     | str_lit , id , str_lit , ...      | expr_list -> expr expr_list'
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit , id , str_lit , ...      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id , str_lit , ...      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id , str_lit , ...      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id , str_lit , ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id , str_lit , ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id , str_lit , ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id , str_lit , ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id , str_lit , ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id , str_lit , ...      | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id , str_lit , ...      | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , str_lit , id ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , str_lit , id ...           | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , str_lit , id ...           | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id , str_lit , id ...           | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id , str_lit , id ...           | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , id , str_lit , id ...           | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , id , str_lit , id ...           | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , id , str_lit , id ...           | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | id , str_lit , id , ...           | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id , str_lit , id , ...           | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id , str_lit , id , ...           | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , str_lit , id , ...           | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , str_lit , id , ...           | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , str_lit , id , ...           | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , str_lit , id , ...           | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , str_lit , id , ...           | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , str_lit , id , ...           | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , str_lit , id , str_lit ...      | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , str_lit , id , str_lit ...      | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , str_lit , id , str_lit ...      | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , str_lit , id , str_lit ...      | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , str_lit , id , str_lit ...      | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , str_lit , id , str_lit ...      | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , str_lit , id , str_lit ...      | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , str_lit , id , str_lit ...      | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , str_lit , id , str_lit ...      | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit , id , str_lit , ...      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id , str_lit , ...      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id , str_lit , ...      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id , str_lit , ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id , str_lit , ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id , str_lit , ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id , str_lit , ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id , str_lit , ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id , str_lit , ...      | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id , str_lit , ...      | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , str_lit , id ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , str_lit , id ...           | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , str_lit , id ...           | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id , str_lit , id ...           | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id , str_lit , id ...           | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , id , str_lit , id ...           | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , id , str_lit , id ...           | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , id , str_lit , id ...           | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | id , str_lit , id , ...           | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id , str_lit , id , ...           | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id , str_lit , id , ...           | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , str_lit , id , ...           | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , str_lit , id , ...           | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , str_lit , id , ...           | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , str_lit , id , ...           | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , str_lit , id , ...           | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , str_lit , id , ...           | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , str_lit , id , str_lit ...      | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , str_lit , id , str_lit ...      | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , str_lit , id , str_lit ...      | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , str_lit , id , str_lit ...      | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , str_lit , id , str_lit ...      | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , str_lit , id , str_lit ...      | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , str_lit , id , str_lit ...      | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , str_lit , id , str_lit ...      | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , str_lit , id , str_lit ...      | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit , id , str_lit , ...      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id , str_lit , ...      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id , str_lit , ...      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id , str_lit , ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id , str_lit , ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id , str_lit , ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id , str_lit , ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id , str_lit , ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id , str_lit , ...      | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id , str_lit , ...      | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id , str_lit , id ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id , str_lit , id ...           | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id , str_lit , id ...           | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id , str_lit , id ...           | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id , str_lit , id ...           | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , id , str_lit , id ...           | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , id , str_lit , id ...           | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , id , str_lit , id ...           | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | id , str_lit , id ) ...           | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id , str_lit , id ) ...           | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id , str_lit , id ) ...           | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id , str_lit , id ) ...           | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id , str_lit , id ) ...           | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id , str_lit , id ) ...           | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id , str_lit , id ) ...           | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id , str_lit , id ) ...           | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id , str_lit , id ) ...           | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | , str_lit , id ) ; ...            | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , str_lit , id ) ; ...            | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , str_lit , id ) ; ...            | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , str_lit , id ) ; ...            | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , str_lit , id ) ; ...            | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , str_lit , id ) ; ...            | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , str_lit , id ) ; ...            | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , str_lit , id ) ; ...            | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , str_lit , id ) ; ...            | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | str_lit , id ) ; id ...           | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id ) ; id ...           | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id ) ; id ...           | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id ) ; id ...           | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id ) ; id ...           | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id ) ; id ...           | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id ) ; id ...           | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id ) ; id ...           | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id ) ; id ...           | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id ) ; id ...           | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id ) ; id += ...                | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id ) ; id += ...                | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id ) ; id += ...                | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id ) ; id += ...                | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id ) ; id += ...                | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | , id ) ; id += ...                | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | , id ) ; id += ...                | expr_list' -> , expr expr_list'
+...t_list' } stmt_list' ; ) expr_list' expr ,   | , id ) ; id += ...                | match ,
+...tmt_list' } stmt_list' ; ) expr_list' expr   | id ) ; id += id ...               | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id ) ; id += id ...               | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id ) ; id += id ...               | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id ) ; id += id ...               | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ) ; id += id ...               | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ) ; id += id ...               | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ) ; id += id ...               | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ) ; id += id ...               | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ) ; id += id ...               | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ) ; id += id ; ...                | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; id += id ; ...                | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; id += id ; ...                | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; id += id ; ...                | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; id += id ; ...                | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; id += id ; ...                | and_expr' -> eps
+...mt_list' } stmt_list' ; ) expr_list' expr'   | ) ; id += id ; ...                | expr' -> eps
+$ } } stmt_list' } stmt_list' ; ) expr_list'    | ) ; id += id ; ...                | expr_list' -> eps
+$ } } stmt_list' } stmt_list' ; )               | ) ; id += id ; ...                | match )
+$ } } stmt_list' } stmt_list' ;                 | ; id += id ; } ...                | match ;
+$ } } stmt_list' } stmt_list'                   | id += id ; } SHOW ...             | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' } stmt_list' stmt              | id += id ; } SHOW ...             | stmt -> id stmt'
+$ } } stmt_list' } stmt_list' stmt' id          | id += id ; } SHOW ...             | match id
+$ } } stmt_list' } stmt_list' stmt'             | += id ; } SHOW ( ...              | stmt' -> asg_op expr ;
+$ } } stmt_list' } stmt_list' ; expr asg_op     | += id ; } SHOW ( ...              | asg_op -> +=
+$ } } stmt_list' } stmt_list' ; expr +=         | += id ; } SHOW ( ...              | match +=
+$ } } stmt_list' } stmt_list' ; expr            | id ; } SHOW ( str_lit ...         | expr -> and_expr expr'
+...} stmt_list' } stmt_list' ; expr' and_expr   | id ; } SHOW ( str_lit ...         | and_expr -> eq_expr and_expr'
+...st' } stmt_list' ; expr' and_expr' eq_expr   | id ; } SHOW ( str_lit ...         | eq_expr -> rel_expr eq_expr'
+..._list' ; expr' and_expr' eq_expr' rel_expr   | id ; } SHOW ( str_lit ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ; } SHOW ( str_lit ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ; } SHOW ( str_lit ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ; } SHOW ( str_lit ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ; } SHOW ( str_lit ...         | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ; } SHOW ( str_lit ...         | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ; } SHOW ( str_lit , ...          | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; } SHOW ( str_lit , ...          | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; } SHOW ( str_lit , ...          | add_expr' -> eps
+...list' ; expr' and_expr' eq_expr' rel_expr'   | ; } SHOW ( str_lit , ...          | rel_expr' -> eps
+...t' } stmt_list' ; expr' and_expr' eq_expr'   | ; } SHOW ( str_lit , ...          | eq_expr' -> eps
+... stmt_list' } stmt_list' ; expr' and_expr'   | ; } SHOW ( str_lit , ...          | and_expr' -> eps
+$ } } stmt_list' } stmt_list' ; expr'           | ; } SHOW ( str_lit , ...          | expr' -> eps
+$ } } stmt_list' } stmt_list' ;                 | ; } SHOW ( str_lit , ...          | match ;
+$ } } stmt_list' } stmt_list'                   | } SHOW ( str_lit , id ...         | stmt_list' -> eps
+$ } } stmt_list' }                              | } SHOW ( str_lit , id ...         | match }
+$ } } stmt_list'                                | SHOW ( str_lit , id ) ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | SHOW ( str_lit , id ) ...         | stmt -> SHOW ( expr_list ) ;
+$ } } stmt_list' ; ) expr_list ( SHOW           | SHOW ( str_lit , id ) ...         | match SHOW
+$ } } stmt_list' ; ) expr_list (                | ( str_lit , id ) ; ...            | match (
+$ } } stmt_list' ; ) expr_list                  | str_lit , id ) ; NUM ...          | expr_list -> expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr            | str_lit , id ) ; NUM ...          | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id ) ; NUM ...          | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id ) ; NUM ...          | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id ) ; NUM ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id ) ; NUM ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id ) ; NUM ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id ) ; NUM ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id ) ; NUM ...          | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id ) ; NUM ...          | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id ) ; NUM ...          | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id ) ; NUM id ...               | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id ) ; NUM id ...               | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id ) ; NUM id ...               | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id ) ; NUM id ...               | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id ) ; NUM id ...               | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | , id ) ; NUM id ...               | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | , id ) ; NUM id ...               | expr_list' -> , expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr ,          | , id ) ; NUM id ...               | match ,
+$ } } stmt_list' ; ) expr_list' expr            | id ) ; NUM id [ ...               | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id ) ; NUM id [ ...               | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id ) ; NUM id [ ...               | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id ) ; NUM id [ ...               | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ) ; NUM id [ ...               | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ) ; NUM id [ ...               | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ) ; NUM id [ ...               | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ) ; NUM id [ ...               | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ) ; NUM id [ ...               | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ) ; NUM id [ num_lit ...          | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; NUM id [ num_lit ...          | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; NUM id [ num_lit ...          | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; NUM id [ num_lit ...          | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; NUM id [ num_lit ...          | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; NUM id [ num_lit ...          | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | ) ; NUM id [ num_lit ...          | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | ) ; NUM id [ num_lit ...          | expr_list' -> eps
+$ } } stmt_list' ; )                            | ) ; NUM id [ num_lit ...          | match )
+$ } } stmt_list' ;                              | ; NUM id [ num_lit ] ...          | match ;
+$ } } stmt_list'                                | NUM id [ num_lit ] ; ...          | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | NUM id [ num_lit ] ; ...          | stmt -> var_decl
+$ } } stmt_list' var_decl                       | NUM id [ num_lit ] ; ...          | var_decl -> type declarator_list ;
+$ } } stmt_list' ; declarator_list type         | NUM id [ num_lit ] ; ...          | type -> NUM
+$ } } stmt_list' ; declarator_list NUM          | NUM id [ num_lit ] ; ...          | match NUM
+$ } } stmt_list' ; declarator_list              | id [ num_lit ] ; SHOW ...         | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id [ num_lit ] ; SHOW ...         | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id [ num_lit ] ; SHOW ...         | match id
+... stmt_list' ; declarator_list' declarator'   | [ num_lit ] ; SHOW ( ...          | declarator' -> [ num_lit ] declarator''
+... declarator_list' declarator'' ] num_lit [   | [ num_lit ] ; SHOW ( ...          | match [
+... ; declarator_list' declarator'' ] num_lit   | num_lit ] ; SHOW ( str_lit ...    | match num_lit
+...mt_list' ; declarator_list' declarator'' ]   | ] ; SHOW ( str_lit ) ...          | match ]
+...stmt_list' ; declarator_list' declarator''   | ; SHOW ( str_lit ) ; ...          | declarator'' -> eps
+$ } } stmt_list' ; declarator_list'             | ; SHOW ( str_lit ) ; ...          | declarator_list' -> eps
+$ } } stmt_list' ;                              | ; SHOW ( str_lit ) ; ...          | match ;
+$ } } stmt_list'                                | SHOW ( str_lit ) ; FOR ...        | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | SHOW ( str_lit ) ; FOR ...        | stmt -> SHOW ( expr_list ) ;
+$ } } stmt_list' ; ) expr_list ( SHOW           | SHOW ( str_lit ) ; FOR ...        | match SHOW
+$ } } stmt_list' ; ) expr_list (                | ( str_lit ) ; FOR ( ...           | match (
+$ } } stmt_list' ; ) expr_list                  | str_lit ) ; FOR ( NUM ...         | expr_list -> expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr            | str_lit ) ; FOR ( NUM ...         | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit ) ; FOR ( NUM ...         | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit ) ; FOR ( NUM ...         | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit ) ; FOR ( NUM ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit ) ; FOR ( NUM ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit ) ; FOR ( NUM ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit ) ; FOR ( NUM ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit ) ; FOR ( NUM ...         | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit ) ; FOR ( NUM ...         | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit ) ; FOR ( NUM ...         | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; FOR ( NUM id ...              | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; FOR ( NUM id ...              | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; FOR ( NUM id ...              | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; FOR ( NUM id ...              | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; FOR ( NUM id ...              | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | ) ; FOR ( NUM id ...              | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | ) ; FOR ( NUM id ...              | expr_list' -> eps
+$ } } stmt_list' ; )                            | ) ; FOR ( NUM id ...              | match )
+$ } } stmt_list' ;                              | ; FOR ( NUM id = ...              | match ;
+$ } } stmt_list'                                | FOR ( NUM id = num_lit ...        | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | FOR ( NUM id = num_lit ...        | stmt -> for_stmt
+$ } } stmt_list' for_stmt                       | FOR ( NUM id = num_lit ...        | for_stmt -> FOR ( for_init ; expr ; for_update ) stmt
+... stmt ) for_update ; expr ; for_init ( FOR   | FOR ( NUM id = num_lit ...        | match FOR
+...ist' stmt ) for_update ; expr ; for_init (   | ( NUM id = num_lit ; ...          | match (
+..._list' stmt ) for_update ; expr ; for_init   | NUM id = num_lit ; id ...         | for_init -> type declarator_list
+...) for_update ; expr ; declarator_list type   | NUM id = num_lit ; id ...         | type -> NUM
+... ) for_update ; expr ; declarator_list NUM   | NUM id = num_lit ; id ...         | match NUM
+...stmt ) for_update ; expr ; declarator_list   | id = num_lit ; id < ...           | declarator_list -> declarator declarator_list'
+...pdate ; expr ; declarator_list' declarator   | id = num_lit ; id < ...           | declarator -> id declarator'
+...e ; expr ; declarator_list' declarator' id   | id = num_lit ; id < ...           | match id
+...date ; expr ; declarator_list' declarator'   | = num_lit ; id < num_lit ...      | declarator' -> = expr
+...or_update ; expr ; declarator_list' expr =   | = num_lit ; id < num_lit ...      | match =
+... for_update ; expr ; declarator_list' expr   | num_lit ; id < num_lit ; ...      | expr -> and_expr expr'
+...e ; expr ; declarator_list' expr' and_expr   | num_lit ; id < num_lit ; ...      | and_expr -> eq_expr and_expr'
+...; declarator_list' expr' and_expr' eq_expr   | num_lit ; id < num_lit ; ...      | eq_expr -> rel_expr eq_expr'
+...or_list' expr' and_expr' eq_expr' rel_expr   | num_lit ; id < num_lit ; ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | num_lit ; id < num_lit ; ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | num_lit ; id < num_lit ; ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | num_lit ; id < num_lit ; ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | num_lit ; id < num_lit ; ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | num_lit ; id < num_lit ; ...      | literal -> num_lit
+...xpr' rel_expr' add_expr' mul_expr' num_lit   | num_lit ; id < num_lit ; ...      | match num_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; id < num_lit ; id ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; id < num_lit ; id ...           | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ; id < num_lit ; id ...           | rel_expr' -> eps
+... declarator_list' expr' and_expr' eq_expr'   | ; id < num_lit ; id ...           | eq_expr' -> eps
+... ; expr ; declarator_list' expr' and_expr'   | ; id < num_lit ; id ...           | and_expr' -> eps
+...for_update ; expr ; declarator_list' expr'   | ; id < num_lit ; id ...           | expr' -> eps
+...tmt ) for_update ; expr ; declarator_list'   | ; id < num_lit ; id ...           | declarator_list' -> eps
+$ } } stmt_list' stmt ) for_update ; expr ;     | ; id < num_lit ; id ...           | match ;
+$ } } stmt_list' stmt ) for_update ; expr       | id < num_lit ; id ++ ...          | expr -> and_expr expr'
+...t_list' stmt ) for_update ; expr' and_expr   | id < num_lit ; id ++ ...          | and_expr -> eq_expr and_expr'
+...tmt ) for_update ; expr' and_expr' eq_expr   | id < num_lit ; id ++ ...          | eq_expr -> rel_expr eq_expr'
+...update ; expr' and_expr' eq_expr' rel_expr   | id < num_lit ; id ++ ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id < num_lit ; id ++ ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id < num_lit ; id ++ ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id < num_lit ; id ++ ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id < num_lit ; id ++ ...          | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id < num_lit ; id ++ ...          | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | < num_lit ; id ++ ) ...           | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | < num_lit ; id ++ ) ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | < num_lit ; id ++ ) ...           | add_expr' -> eps
+...pdate ; expr' and_expr' eq_expr' rel_expr'   | < num_lit ; id ++ ) ...           | rel_expr' -> rel_op add_expr
+...; expr' and_expr' eq_expr' add_expr rel_op   | < num_lit ; id ++ ) ...           | rel_op -> <
+...date ; expr' and_expr' eq_expr' add_expr <   | < num_lit ; id ++ ) ...           | match <
+...update ; expr' and_expr' eq_expr' add_expr   | num_lit ; id ++ ) ASK ...         | add_expr -> mul_expr add_expr'
+...xpr' and_expr' eq_expr' add_expr' mul_expr   | num_lit ; id ++ ) ASK ...         | mul_expr -> unary mul_expr'
+...d_expr' eq_expr' add_expr' mul_expr' unary   | num_lit ; id ++ ) ASK ...         | unary -> primary
+...expr' eq_expr' add_expr' mul_expr' primary   | num_lit ; id ++ ) ASK ...         | primary -> literal
+...expr' eq_expr' add_expr' mul_expr' literal   | num_lit ; id ++ ) ASK ...         | literal -> num_lit
+...expr' eq_expr' add_expr' mul_expr' num_lit   | num_lit ; id ++ ) ASK ...         | match num_lit
+...pr' and_expr' eq_expr' add_expr' mul_expr'   | ; id ++ ) ASK ( ...               | mul_expr' -> eps
+...pdate ; expr' and_expr' eq_expr' add_expr'   | ; id ++ ) ASK ( ...               | add_expr' -> eps
+...mt ) for_update ; expr' and_expr' eq_expr'   | ; id ++ ) ASK ( ...               | eq_expr' -> eps
+..._list' stmt ) for_update ; expr' and_expr'   | ; id ++ ) ASK ( ...               | and_expr' -> eps
+$ } } stmt_list' stmt ) for_update ; expr'      | ; id ++ ) ASK ( ...               | expr' -> eps
+$ } } stmt_list' stmt ) for_update ;            | ; id ++ ) ASK ( ...               | match ;
+$ } } stmt_list' stmt ) for_update              | id ++ ) ASK ( id ...              | for_update -> id for_update'
+$ } } stmt_list' stmt ) for_update' id          | id ++ ) ASK ( id ...              | match id
+$ } } stmt_list' stmt ) for_update'             | ++ ) ASK ( id [ ...               | for_update' -> ++
+$ } } stmt_list' stmt ) ++                      | ++ ) ASK ( id [ ...               | match ++
+$ } } stmt_list' stmt )                         | ) ASK ( id [ id ...               | match )
+$ } } stmt_list' stmt                           | ASK ( id [ id ] ...               | stmt -> ASK ( lvalue_list ) ;
+$ } } stmt_list' ; ) lvalue_list ( ASK          | ASK ( id [ id ] ...               | match ASK
+$ } } stmt_list' ; ) lvalue_list (              | ( id [ id ] ) ...                 | match (
+$ } } stmt_list' ; ) lvalue_list                | id [ id ] ) ; ...                 | lvalue_list -> lvalue lvalue_list'
+$ } } stmt_list' ; ) lvalue_list' lvalue        | id [ id ] ) ; ...                 | lvalue -> id lvalue'
+$ } } stmt_list' ; ) lvalue_list' lvalue' id    | id [ id ] ) ; ...                 | match id
+$ } } stmt_list' ; ) lvalue_list' lvalue'       | [ id ] ) ; NUM ...                | lvalue' -> [ expr ]
+$ } } stmt_list' ; ) lvalue_list' ] expr [      | [ id ] ) ; NUM ...                | match [
+$ } } stmt_list' ; ) lvalue_list' ] expr        | id ] ) ; NUM id ...               | expr -> and_expr expr'
+...mt_list' ; ) lvalue_list' ] expr' and_expr   | id ] ) ; NUM id ...               | and_expr -> eq_expr and_expr'
+...; ) lvalue_list' ] expr' and_expr' eq_expr   | id ] ) ; NUM id ...               | eq_expr -> rel_expr eq_expr'
+..._list' ] expr' and_expr' eq_expr' rel_expr   | id ] ) ; NUM id ...               | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ] ) ; NUM id ...               | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ] ) ; NUM id ...               | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ] ) ; NUM id ...               | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ] ) ; NUM id ...               | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ] ) ; NUM id ...               | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ] ) ; NUM id = ...                | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ] ) ; NUM id = ...                | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ] ) ; NUM id = ...                | add_expr' -> eps
+...list' ] expr' and_expr' eq_expr' rel_expr'   | ] ) ; NUM id = ...                | rel_expr' -> eps
+... ) lvalue_list' ] expr' and_expr' eq_expr'   | ] ) ; NUM id = ...                | eq_expr' -> eps
+...t_list' ; ) lvalue_list' ] expr' and_expr'   | ] ) ; NUM id = ...                | and_expr' -> eps
+$ } } stmt_list' ; ) lvalue_list' ] expr'       | ] ) ; NUM id = ...                | expr' -> eps
+$ } } stmt_list' ; ) lvalue_list' ]             | ] ) ; NUM id = ...                | match ]
+$ } } stmt_list' ; ) lvalue_list'               | ) ; NUM id = id ...               | lvalue_list' -> eps
+$ } } stmt_list' ; )                            | ) ; NUM id = id ...               | match )
+$ } } stmt_list' ;                              | ; NUM id = id [ ...               | match ;
+$ } } stmt_list'                                | NUM id = id [ num_lit ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | NUM id = id [ num_lit ...         | stmt -> var_decl
+$ } } stmt_list' var_decl                       | NUM id = id [ num_lit ...         | var_decl -> type declarator_list ;
+$ } } stmt_list' ; declarator_list type         | NUM id = id [ num_lit ...         | type -> NUM
+$ } } stmt_list' ; declarator_list NUM          | NUM id = id [ num_lit ...         | match NUM
+$ } } stmt_list' ; declarator_list              | id = id [ num_lit ] ...           | declarator_list -> declarator declarator_list'
+...} stmt_list' ; declarator_list' declarator   | id = id [ num_lit ] ...           | declarator -> id declarator'
+...mt_list' ; declarator_list' declarator' id   | id = id [ num_lit ] ...           | match id
+... stmt_list' ; declarator_list' declarator'   | = id [ num_lit ] ; ...            | declarator' -> = expr
+$ } } stmt_list' ; declarator_list' expr =      | = id [ num_lit ] ; ...            | match =
+$ } } stmt_list' ; declarator_list' expr        | id [ num_lit ] ; FOR ...          | expr -> and_expr expr'
+...mt_list' ; declarator_list' expr' and_expr   | id [ num_lit ] ; FOR ...          | and_expr -> eq_expr and_expr'
+...; declarator_list' expr' and_expr' eq_expr   | id [ num_lit ] ; FOR ...          | eq_expr -> rel_expr eq_expr'
+...or_list' expr' and_expr' eq_expr' rel_expr   | id [ num_lit ] ; FOR ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id [ num_lit ] ; FOR ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id [ num_lit ] ; FOR ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id [ num_lit ] ; FOR ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id [ num_lit ] ; FOR ...          | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id [ num_lit ] ; FOR ...          | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | [ num_lit ] ; FOR ( ...           | primary' -> [ expr ]
+...pr' rel_expr' add_expr' mul_expr' ] expr [   | [ num_lit ] ; FOR ( ...           | match [
+...expr' rel_expr' add_expr' mul_expr' ] expr   | num_lit ] ; FOR ( NUM ...         | expr -> and_expr expr'
+...expr' add_expr' mul_expr' ] expr' and_expr   | num_lit ] ; FOR ( NUM ...         | and_expr -> eq_expr and_expr'
+..._expr' mul_expr' ] expr' and_expr' eq_expr   | num_lit ] ; FOR ( NUM ...         | eq_expr -> rel_expr eq_expr'
+..._expr' ] expr' and_expr' eq_expr' rel_expr   | num_lit ] ; FOR ( NUM ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | num_lit ] ; FOR ( NUM ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | num_lit ] ; FOR ( NUM ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | num_lit ] ; FOR ( NUM ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | num_lit ] ; FOR ( NUM ...         | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | num_lit ] ; FOR ( NUM ...         | literal -> num_lit
+...xpr' rel_expr' add_expr' mul_expr' num_lit   | num_lit ] ; FOR ( NUM ...         | match num_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ] ; FOR ( NUM id ...              | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ] ; FOR ( NUM id ...              | add_expr' -> eps
+...expr' ] expr' and_expr' eq_expr' rel_expr'   | ] ; FOR ( NUM id ...              | rel_expr' -> eps
+...expr' mul_expr' ] expr' and_expr' eq_expr'   | ] ; FOR ( NUM id ...              | eq_expr' -> eps
+...xpr' add_expr' mul_expr' ] expr' and_expr'   | ] ; FOR ( NUM id ...              | and_expr' -> eps
+...xpr' rel_expr' add_expr' mul_expr' ] expr'   | ] ; FOR ( NUM id ...              | expr' -> eps
+...' eq_expr' rel_expr' add_expr' mul_expr' ]   | ] ; FOR ( NUM id ...              | match ]
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; FOR ( NUM id = ...              | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; FOR ( NUM id = ...              | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ; FOR ( NUM id = ...              | rel_expr' -> eps
+... declarator_list' expr' and_expr' eq_expr'   | ; FOR ( NUM id = ...              | eq_expr' -> eps
+...t_list' ; declarator_list' expr' and_expr'   | ; FOR ( NUM id = ...              | and_expr' -> eps
+$ } } stmt_list' ; declarator_list' expr'       | ; FOR ( NUM id = ...              | expr' -> eps
+$ } } stmt_list' ; declarator_list'             | ; FOR ( NUM id = ...              | declarator_list' -> eps
+$ } } stmt_list' ;                              | ; FOR ( NUM id = ...              | match ;
+$ } } stmt_list'                                | FOR ( NUM id = num_lit ...        | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | FOR ( NUM id = num_lit ...        | stmt -> for_stmt
+$ } } stmt_list' for_stmt                       | FOR ( NUM id = num_lit ...        | for_stmt -> FOR ( for_init ; expr ; for_update ) stmt
+... stmt ) for_update ; expr ; for_init ( FOR   | FOR ( NUM id = num_lit ...        | match FOR
+...ist' stmt ) for_update ; expr ; for_init (   | ( NUM id = num_lit ; ...          | match (
+..._list' stmt ) for_update ; expr ; for_init   | NUM id = num_lit ; id ...         | for_init -> type declarator_list
+...) for_update ; expr ; declarator_list type   | NUM id = num_lit ; id ...         | type -> NUM
+... ) for_update ; expr ; declarator_list NUM   | NUM id = num_lit ; id ...         | match NUM
+...stmt ) for_update ; expr ; declarator_list   | id = num_lit ; id < ...           | declarator_list -> declarator declarator_list'
+...pdate ; expr ; declarator_list' declarator   | id = num_lit ; id < ...           | declarator -> id declarator'
+...e ; expr ; declarator_list' declarator' id   | id = num_lit ; id < ...           | match id
+...date ; expr ; declarator_list' declarator'   | = num_lit ; id < num_lit ...      | declarator' -> = expr
+...or_update ; expr ; declarator_list' expr =   | = num_lit ; id < num_lit ...      | match =
+... for_update ; expr ; declarator_list' expr   | num_lit ; id < num_lit ; ...      | expr -> and_expr expr'
+...e ; expr ; declarator_list' expr' and_expr   | num_lit ; id < num_lit ; ...      | and_expr -> eq_expr and_expr'
+...; declarator_list' expr' and_expr' eq_expr   | num_lit ; id < num_lit ; ...      | eq_expr -> rel_expr eq_expr'
+...or_list' expr' and_expr' eq_expr' rel_expr   | num_lit ; id < num_lit ; ...      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | num_lit ; id < num_lit ; ...      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | num_lit ; id < num_lit ; ...      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | num_lit ; id < num_lit ; ...      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | num_lit ; id < num_lit ; ...      | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | num_lit ; id < num_lit ; ...      | literal -> num_lit
+...xpr' rel_expr' add_expr' mul_expr' num_lit   | num_lit ; id < num_lit ; ...      | match num_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; id < num_lit ; id ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; id < num_lit ; id ...           | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ; id < num_lit ; id ...           | rel_expr' -> eps
+... declarator_list' expr' and_expr' eq_expr'   | ; id < num_lit ; id ...           | eq_expr' -> eps
+... ; expr ; declarator_list' expr' and_expr'   | ; id < num_lit ; id ...           | and_expr' -> eps
+...for_update ; expr ; declarator_list' expr'   | ; id < num_lit ; id ...           | expr' -> eps
+...tmt ) for_update ; expr ; declarator_list'   | ; id < num_lit ; id ...           | declarator_list' -> eps
+$ } } stmt_list' stmt ) for_update ; expr ;     | ; id < num_lit ; id ...           | match ;
+$ } } stmt_list' stmt ) for_update ; expr       | id < num_lit ; id ++ ...          | expr -> and_expr expr'
+...t_list' stmt ) for_update ; expr' and_expr   | id < num_lit ; id ++ ...          | and_expr -> eq_expr and_expr'
+...tmt ) for_update ; expr' and_expr' eq_expr   | id < num_lit ; id ++ ...          | eq_expr -> rel_expr eq_expr'
+...update ; expr' and_expr' eq_expr' rel_expr   | id < num_lit ; id ++ ...          | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id < num_lit ; id ++ ...          | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id < num_lit ; id ++ ...          | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id < num_lit ; id ++ ...          | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id < num_lit ; id ++ ...          | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id < num_lit ; id ++ ...          | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | < num_lit ; id ++ ) ...           | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | < num_lit ; id ++ ) ...           | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | < num_lit ; id ++ ) ...           | add_expr' -> eps
+...pdate ; expr' and_expr' eq_expr' rel_expr'   | < num_lit ; id ++ ) ...           | rel_expr' -> rel_op add_expr
+...; expr' and_expr' eq_expr' add_expr rel_op   | < num_lit ; id ++ ) ...           | rel_op -> <
+...date ; expr' and_expr' eq_expr' add_expr <   | < num_lit ; id ++ ) ...           | match <
+...update ; expr' and_expr' eq_expr' add_expr   | num_lit ; id ++ ) IF ...          | add_expr -> mul_expr add_expr'
+...xpr' and_expr' eq_expr' add_expr' mul_expr   | num_lit ; id ++ ) IF ...          | mul_expr -> unary mul_expr'
+...d_expr' eq_expr' add_expr' mul_expr' unary   | num_lit ; id ++ ) IF ...          | unary -> primary
+...expr' eq_expr' add_expr' mul_expr' primary   | num_lit ; id ++ ) IF ...          | primary -> literal
+...expr' eq_expr' add_expr' mul_expr' literal   | num_lit ; id ++ ) IF ...          | literal -> num_lit
+...expr' eq_expr' add_expr' mul_expr' num_lit   | num_lit ; id ++ ) IF ...          | match num_lit
+...pr' and_expr' eq_expr' add_expr' mul_expr'   | ; id ++ ) IF ( ...                | mul_expr' -> eps
+...pdate ; expr' and_expr' eq_expr' add_expr'   | ; id ++ ) IF ( ...                | add_expr' -> eps
+...mt ) for_update ; expr' and_expr' eq_expr'   | ; id ++ ) IF ( ...                | eq_expr' -> eps
+..._list' stmt ) for_update ; expr' and_expr'   | ; id ++ ) IF ( ...                | and_expr' -> eps
+$ } } stmt_list' stmt ) for_update ; expr'      | ; id ++ ) IF ( ...                | expr' -> eps
+$ } } stmt_list' stmt ) for_update ;            | ; id ++ ) IF ( ...                | match ;
+$ } } stmt_list' stmt ) for_update              | id ++ ) IF ( id ...               | for_update -> id for_update'
+$ } } stmt_list' stmt ) for_update' id          | id ++ ) IF ( id ...               | match id
+$ } } stmt_list' stmt ) for_update'             | ++ ) IF ( id [ ...                | for_update' -> ++
+$ } } stmt_list' stmt ) ++                      | ++ ) IF ( id [ ...                | match ++
+$ } } stmt_list' stmt )                         | ) IF ( id [ id ...                | match )
+$ } } stmt_list' stmt                           | IF ( id [ id ] ...                | stmt -> if_stmt
+$ } } stmt_list' if_stmt                        | IF ( id [ id ] ...                | if_stmt -> IF ( expr ) stmt if_stmt'
+$ } } stmt_list' if_stmt' stmt ) expr ( IF      | IF ( id [ id ] ...                | match IF
+$ } } stmt_list' if_stmt' stmt ) expr (         | ( id [ id ] > ...                 | match (
+$ } } stmt_list' if_stmt' stmt ) expr           | id [ id ] > id ...                | expr -> and_expr expr'
+... stmt_list' if_stmt' stmt ) expr' and_expr   | id [ id ] > id ...                | and_expr -> eq_expr and_expr'
+...t' if_stmt' stmt ) expr' and_expr' eq_expr   | id [ id ] > id ...                | eq_expr -> rel_expr eq_expr'
+...' stmt ) expr' and_expr' eq_expr' rel_expr   | id [ id ] > id ...                | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id [ id ] > id ...                | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id [ id ] > id ...                | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id [ id ] > id ...                | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id [ id ] > id ...                | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id [ id ] > id ...                | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | [ id ] > id ) ...                 | primary' -> [ expr ]
+...pr' rel_expr' add_expr' mul_expr' ] expr [   | [ id ] > id ) ...                 | match [
+...expr' rel_expr' add_expr' mul_expr' ] expr   | id ] > id ) id ...                | expr -> and_expr expr'
+...expr' add_expr' mul_expr' ] expr' and_expr   | id ] > id ) id ...                | and_expr -> eq_expr and_expr'
+..._expr' mul_expr' ] expr' and_expr' eq_expr   | id ] > id ) id ...                | eq_expr -> rel_expr eq_expr'
+..._expr' ] expr' and_expr' eq_expr' rel_expr   | id ] > id ) id ...                | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ] > id ) id ...                | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ] > id ) id ...                | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ] > id ) id ...                | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ] > id ) id ...                | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ] > id ) id ...                | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ] > id ) id = ...                 | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ] > id ) id = ...                 | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ] > id ) id = ...                 | add_expr' -> eps
+...expr' ] expr' and_expr' eq_expr' rel_expr'   | ] > id ) id = ...                 | rel_expr' -> eps
+...expr' mul_expr' ] expr' and_expr' eq_expr'   | ] > id ) id = ...                 | eq_expr' -> eps
+...xpr' add_expr' mul_expr' ] expr' and_expr'   | ] > id ) id = ...                 | and_expr' -> eps
+...xpr' rel_expr' add_expr' mul_expr' ] expr'   | ] > id ) id = ...                 | expr' -> eps
+...' eq_expr' rel_expr' add_expr' mul_expr' ]   | ] > id ) id = ...                 | match ]
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | > id ) id = id ...                | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | > id ) id = id ...                | add_expr' -> eps
+... stmt ) expr' and_expr' eq_expr' rel_expr'   | > id ) id = id ...                | rel_expr' -> rel_op add_expr
+...) expr' and_expr' eq_expr' add_expr rel_op   | > id ) id = id ...                | rel_op -> >
+...stmt ) expr' and_expr' eq_expr' add_expr >   | > id ) id = id ...                | match >
+...' stmt ) expr' and_expr' eq_expr' add_expr   | id ) id = id [ ...                | add_expr -> mul_expr add_expr'
+...xpr' and_expr' eq_expr' add_expr' mul_expr   | id ) id = id [ ...                | mul_expr -> unary mul_expr'
+...d_expr' eq_expr' add_expr' mul_expr' unary   | id ) id = id [ ...                | unary -> primary
+...expr' eq_expr' add_expr' mul_expr' primary   | id ) id = id [ ...                | primary -> id primary'
+...' eq_expr' add_expr' mul_expr' primary' id   | id ) id = id [ ...                | match id
+...xpr' eq_expr' add_expr' mul_expr' primary'   | ) id = id [ id ...                | primary' -> eps
+...pr' and_expr' eq_expr' add_expr' mul_expr'   | ) id = id [ id ...                | mul_expr' -> eps
+... stmt ) expr' and_expr' eq_expr' add_expr'   | ) id = id [ id ...                | add_expr' -> eps
+...' if_stmt' stmt ) expr' and_expr' eq_expr'   | ) id = id [ id ...                | eq_expr' -> eps
+...stmt_list' if_stmt' stmt ) expr' and_expr'   | ) id = id [ id ...                | and_expr' -> eps
+$ } } stmt_list' if_stmt' stmt ) expr'          | ) id = id [ id ...                | expr' -> eps
+$ } } stmt_list' if_stmt' stmt )                | ) id = id [ id ...                | match )
+$ } } stmt_list' if_stmt' stmt                  | id = id [ id ] ...                | stmt -> id stmt'
+$ } } stmt_list' if_stmt' stmt' id              | id = id [ id ] ...                | match id
+$ } } stmt_list' if_stmt' stmt'                 | = id [ id ] ; ...                 | stmt' -> asg_op expr ;
+$ } } stmt_list' if_stmt' ; expr asg_op         | = id [ id ] ; ...                 | asg_op -> =
+$ } } stmt_list' if_stmt' ; expr =              | = id [ id ] ; ...                 | match =
+$ } } stmt_list' if_stmt' ; expr                | id [ id ] ; SHOW ...              | expr -> and_expr expr'
+$ } } stmt_list' if_stmt' ; expr' and_expr      | id [ id ] ; SHOW ...              | and_expr -> eq_expr and_expr'
+...t_list' if_stmt' ; expr' and_expr' eq_expr   | id [ id ] ; SHOW ...              | eq_expr -> rel_expr eq_expr'
+..._stmt' ; expr' and_expr' eq_expr' rel_expr   | id [ id ] ; SHOW ...              | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id [ id ] ; SHOW ...              | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id [ id ] ; SHOW ...              | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id [ id ] ; SHOW ...              | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id [ id ] ; SHOW ...              | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id [ id ] ; SHOW ...              | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | [ id ] ; SHOW ( ...               | primary' -> [ expr ]
+...pr' rel_expr' add_expr' mul_expr' ] expr [   | [ id ] ; SHOW ( ...               | match [
+...expr' rel_expr' add_expr' mul_expr' ] expr   | id ] ; SHOW ( str_lit ...         | expr -> and_expr expr'
+...expr' add_expr' mul_expr' ] expr' and_expr   | id ] ; SHOW ( str_lit ...         | and_expr -> eq_expr and_expr'
+..._expr' mul_expr' ] expr' and_expr' eq_expr   | id ] ; SHOW ( str_lit ...         | eq_expr -> rel_expr eq_expr'
+..._expr' ] expr' and_expr' eq_expr' rel_expr   | id ] ; SHOW ( str_lit ...         | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ] ; SHOW ( str_lit ...         | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ] ; SHOW ( str_lit ...         | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ] ; SHOW ( str_lit ...         | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ] ; SHOW ( str_lit ...         | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ] ; SHOW ( str_lit ...         | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ] ; SHOW ( str_lit , ...          | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ] ; SHOW ( str_lit , ...          | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ] ; SHOW ( str_lit , ...          | add_expr' -> eps
+...expr' ] expr' and_expr' eq_expr' rel_expr'   | ] ; SHOW ( str_lit , ...          | rel_expr' -> eps
+...expr' mul_expr' ] expr' and_expr' eq_expr'   | ] ; SHOW ( str_lit , ...          | eq_expr' -> eps
+...xpr' add_expr' mul_expr' ] expr' and_expr'   | ] ; SHOW ( str_lit , ...          | and_expr' -> eps
+...xpr' rel_expr' add_expr' mul_expr' ] expr'   | ] ; SHOW ( str_lit , ...          | expr' -> eps
+...' eq_expr' rel_expr' add_expr' mul_expr' ]   | ] ; SHOW ( str_lit , ...          | match ]
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ; SHOW ( str_lit , id ...         | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ; SHOW ( str_lit , id ...         | add_expr' -> eps
+...stmt' ; expr' and_expr' eq_expr' rel_expr'   | ; SHOW ( str_lit , id ...         | rel_expr' -> eps
+..._list' if_stmt' ; expr' and_expr' eq_expr'   | ; SHOW ( str_lit , id ...         | eq_expr' -> eps
+$ } } stmt_list' if_stmt' ; expr' and_expr'     | ; SHOW ( str_lit , id ...         | and_expr' -> eps
+$ } } stmt_list' if_stmt' ; expr'               | ; SHOW ( str_lit , id ...         | expr' -> eps
+$ } } stmt_list' if_stmt' ;                     | ; SHOW ( str_lit , id ...         | match ;
+$ } } stmt_list' if_stmt'                       | SHOW ( str_lit , id ) ...         | if_stmt' -> eps
+$ } } stmt_list'                                | SHOW ( str_lit , id ) ...         | stmt_list' -> stmt stmt_list'
+$ } } stmt_list' stmt                           | SHOW ( str_lit , id ) ...         | stmt -> SHOW ( expr_list ) ;
+$ } } stmt_list' ; ) expr_list ( SHOW           | SHOW ( str_lit , id ) ...         | match SHOW
+$ } } stmt_list' ; ) expr_list (                | ( str_lit , id ) ; ...            | match (
+$ } } stmt_list' ; ) expr_list                  | str_lit , id ) ; } ...            | expr_list -> expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr            | str_lit , id ) ; } ...            | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | str_lit , id ) ; } ...            | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | str_lit , id ) ; } ...            | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | str_lit , id ) ; } ...            | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | str_lit , id ) ; } ...            | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | str_lit , id ) ; } ...            | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | str_lit , id ) ; } ...            | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | str_lit , id ) ; } ...            | primary -> literal
+...xpr' rel_expr' add_expr' mul_expr' literal   | str_lit , id ) ; } ...            | literal -> str_lit
+...xpr' rel_expr' add_expr' mul_expr' str_lit   | str_lit , id ) ; } ...            | match str_lit
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | , id ) ; } } ...                  | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | , id ) ; } } ...                  | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | , id ) ; } } ...                  | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | , id ) ; } } ...                  | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | , id ) ; } } ...                  | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | , id ) ; } } ...                  | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | , id ) ; } } ...                  | expr_list' -> , expr expr_list'
+$ } } stmt_list' ; ) expr_list' expr ,          | , id ) ; } } ...                  | match ,
+$ } } stmt_list' ; ) expr_list' expr            | id ) ; } } $                      | expr -> and_expr expr'
+...} stmt_list' ; ) expr_list' expr' and_expr   | id ) ; } } $                      | and_expr -> eq_expr and_expr'
+...st' ; ) expr_list' expr' and_expr' eq_expr   | id ) ; } } $                      | eq_expr -> rel_expr eq_expr'
+...pr_list' expr' and_expr' eq_expr' rel_expr   | id ) ; } } $                      | rel_expr -> add_expr rel_expr'
+...xpr' and_expr' eq_expr' rel_expr' add_expr   | id ) ; } } $                      | add_expr -> mul_expr add_expr'
+...xpr' eq_expr' rel_expr' add_expr' mul_expr   | id ) ; } } $                      | mul_expr -> unary mul_expr'
+..._expr' rel_expr' add_expr' mul_expr' unary   | id ) ; } } $                      | unary -> primary
+...xpr' rel_expr' add_expr' mul_expr' primary   | id ) ; } } $                      | primary -> id primary'
+... rel_expr' add_expr' mul_expr' primary' id   | id ) ; } } $                      | match id
+...pr' rel_expr' add_expr' mul_expr' primary'   | ) ; } } $                         | primary' -> eps
+...pr' eq_expr' rel_expr' add_expr' mul_expr'   | ) ; } } $                         | mul_expr' -> eps
+...pr' and_expr' eq_expr' rel_expr' add_expr'   | ) ; } } $                         | add_expr' -> eps
+...r_list' expr' and_expr' eq_expr' rel_expr'   | ) ; } } $                         | rel_expr' -> eps
+...t' ; ) expr_list' expr' and_expr' eq_expr'   | ) ; } } $                         | eq_expr' -> eps
+... stmt_list' ; ) expr_list' expr' and_expr'   | ) ; } } $                         | and_expr' -> eps
+$ } } stmt_list' ; ) expr_list' expr'           | ) ; } } $                         | expr' -> eps
+$ } } stmt_list' ; ) expr_list'                 | ) ; } } $                         | expr_list' -> eps
+$ } } stmt_list' ; )                            | ) ; } } $                         | match )
+$ } } stmt_list' ;                              | ; } } $                           | match ;
+$ } } stmt_list'                                | } } $                             | stmt_list' -> eps
+$ } }                                           | } } $                             | match }
+$ }                                             | } $                               | match }
+$                                               | $                                 | ACCEPT

@@ -1,0 +1,58 @@
+digraph CFG {
+  subgraph "cluster_apply" {
+    label="apply";
+    "apply_B0" [shape=box, fontname="Consolas", label="B0\lif op == '+' goto L2\l"];
+    "apply_B1" [shape=box, fontname="Consolas", label="B1\lif op == '-' goto L3\l"];
+    "apply_B2" [shape=box, fontname="Consolas", label="B2\lif op == '*' goto L4\l"];
+    "apply_B3" [shape=box, fontname="Consolas", label="B3\lif op == '/' goto L5\l"];
+    "apply_B4" [shape=box, fontname="Consolas", label="B4\lgoto L6\l"];
+    "apply_B5" [shape=box, fontname="Consolas", label="B5\lL2:\lt2 = a + b\lreturn t2\l"];
+    "apply_B6" [shape=box, fontname="Consolas", label="B6\lL3:\lt3 = a - b\lreturn t3\l"];
+    "apply_B7" [shape=box, fontname="Consolas", label="B7\lL4:\lt4 = a * b\lreturn t4\l"];
+    "apply_B8" [shape=box, fontname="Consolas", label="B8\lL5:\lif b != 0.0 goto L7\l"];
+    "apply_B9" [shape=box, fontname="Consolas", label="B9\lprint \"  cannot divide by zero, result set to 0\"\lprintln\lreturn 0.0\l"];
+    "apply_B10" [shape=box, fontname="Consolas", label="B10\lL7:\lt5 = a / b\lreturn t5\l"];
+    "apply_B11" [shape=box, fontname="Consolas", label="B11\lL6:\lprint \"  unknown operator '\"\lprint op\lprint \"'\"\lprintln\lreturn 0.0\l"];
+    "apply_B0" -> "apply_B5";
+    "apply_B0" -> "apply_B1";
+    "apply_B1" -> "apply_B6";
+    "apply_B1" -> "apply_B2";
+    "apply_B2" -> "apply_B7";
+    "apply_B2" -> "apply_B3";
+    "apply_B3" -> "apply_B8";
+    "apply_B3" -> "apply_B4";
+    "apply_B4" -> "apply_B11";
+    "apply_B8" -> "apply_B10";
+    "apply_B8" -> "apply_B9";
+  }
+  subgraph "cluster_main" {
+    label="main";
+    "main_B0" [shape=box, fontname="Consolas", label="B0\lprint \"What is your name?\"\lprintln\lread name\lprint \"Hello, \"\lprint name\lprint \"! How many calculations?\"\lprintln\lread n\ltotal = 0.0\li = 1\l"];
+    "main_B1" [shape=box, fontname="Consolas", label="B1\lL8:\lif i > n goto L10\l"];
+    "main_B2" [shape=box, fontname="Consolas", label="B2\lprint \"Calculation \"\lprint i\lprint \": enter  number operator number\"\lprintln\lread a\lread op\lread b\lparam a\lparam op\lparam b\lr = call apply, 3\lprint \"  \"\lprint a\lprint \" \"\lprint op\lprint \" \"\lprint b\lprint \" = \"\lprint r\lprintln\ltotal = total + r\li = i + 1\lgoto L8\l"];
+    "main_B3" [shape=box, fontname="Consolas", label="B3\lL10:\lprint \"Sum of all results = \"\lprint total\lprintln\lprint \"Enter 3 marks:\"\lprintln\lj = 0\lt7 = 0\l"];
+    "main_B4" [shape=box, fontname="Consolas", label="B4\lL11:\lif j >= 3 goto L13\l"];
+    "main_B5" [shape=box, fontname="Consolas", label="B5\lread t2\lmarks[t7] = t2\lj = j + 1\lt7 = t7 + 4\lgoto L11\l"];
+    "main_B6" [shape=box, fontname="Consolas", label="B6\lL13:\lbest = marks[0]\lj.1 = 1\lt8 = 4\l"];
+    "main_B7" [shape=box, fontname="Consolas", label="B7\lL14:\lif j.1 >= 3 goto L16\l"];
+    "main_B8" [shape=box, fontname="Consolas", label="B8\lt4 = marks[t8]\lif t4 <= best goto L17\l"];
+    "main_B9" [shape=box, fontname="Consolas", label="B9\lbest = marks[t8]\l"];
+    "main_B10" [shape=box, fontname="Consolas", label="B10\lL17:\lj.1 = j.1 + 1\lt8 = t8 + 4\lgoto L14\l"];
+    "main_B11" [shape=box, fontname="Consolas", label="B11\lL16:\lprint \"Best mark = \"\lprint best\lprintln\lreturn\l"];
+    "main_B0" -> "main_B1";
+    "main_B1" -> "main_B3";
+    "main_B1" -> "main_B2";
+    "main_B2" -> "main_B1";
+    "main_B3" -> "main_B4";
+    "main_B4" -> "main_B6";
+    "main_B4" -> "main_B5";
+    "main_B5" -> "main_B4";
+    "main_B6" -> "main_B7";
+    "main_B7" -> "main_B11";
+    "main_B7" -> "main_B8";
+    "main_B8" -> "main_B10";
+    "main_B8" -> "main_B9";
+    "main_B9" -> "main_B10";
+    "main_B10" -> "main_B7";
+  }
+}

@@ -1,0 +1,456 @@
+==============================================================================
+  PHASE 5 : INTERMEDIATE CODE GENERATION  (three-address code)
+==============================================================================
+  Instruction forms:  x = y op z | x = op y | x = y | x = a[i] | a[i] = y | goto L | if x relop y goto L |
+  if x goto L | ifFalse x goto L | param x | param &a | x = call f, n | return [x] | read x | print x | println
+  Arrays: element offset = index * width  (NUM 4, REAL 8, LETTER 1, FLAG 1, TEXT 8 bytes).
+  Booleans in conditions use jumping (short-circuit) code; CHOOSE becomes a sequence of tests.
+
+--- 5.1 Three-address code --------------------------------------------------
+FUNCTION fill(m, seed)   returns VOID
+     1:   i = 0
+  L1:
+     2:   t1 = N * N
+     3:   if i >= t1 goto L3
+     4:   t2 = i * 4
+     5:   t3 = i + 1
+     6:   t4 = seed * t3
+     7:   t5 = i * i
+     8:   t6 = t4 + t5
+     9:   t7 = t6 % 10
+    10:   m[t2] = t7
+  L2:
+    11:   i = i + 1
+    12:   goto L1
+  L3:
+    13:   return
+END fill
+
+FUNCTION multiply(a, b, c)   returns VOID
+     1:   i = 0
+  L4:
+     2:   if i >= N goto L6
+     3:   j = 0
+  L7:
+     4:   if j >= N goto L9
+     5:   sum = 0
+     6:   k = 0
+  L10:
+     7:   if k >= N goto L12
+     8:   t1 = i * N
+     9:   t2 = t1 + k
+    10:   t3 = t2 * 4
+    11:   t4 = a[t3]
+    12:   t5 = k * N
+    13:   t6 = t5 + j
+    14:   t7 = t6 * 4
+    15:   t8 = b[t7]
+    16:   t9 = t4 * t8
+    17:   sum = sum + t9
+  L11:
+    18:   k = k + 1
+    19:   goto L10
+  L12:
+    20:   t10 = i * N
+    21:   t11 = t10 + j
+    22:   t12 = t11 * 4
+    23:   c[t12] = sum
+  L8:
+    24:   j = j + 1
+    25:   goto L7
+  L9:
+  L5:
+    26:   i = i + 1
+    27:   goto L4
+  L6:
+    28:   return
+END multiply
+
+FUNCTION printMatrix(title, m)   returns VOID
+     1:   print title
+     2:   println
+     3:   i = 0
+  L13:
+     4:   if i >= N goto L15
+     5:   row = "  "
+     6:   j = 0
+  L16:
+     7:   if j >= N goto L18
+     8:   t1 = i * N
+     9:   t2 = t1 + j
+    10:   t3 = t2 * 4
+    11:   t4 = m[t3]
+    12:   t5 = (TEXT) t4
+    13:   t6 = concat row, t5
+    14:   row = concat t6, " "
+  L17:
+    15:   j = j + 1
+    16:   goto L16
+  L18:
+    17:   print row
+    18:   println
+  L14:
+    19:   i = i + 1
+    20:   goto L13
+  L15:
+    21:   return
+END printMatrix
+
+FUNCTION trace(m)   returns NUM
+     1:   t = 0
+     2:   i = 0
+  L19:
+     3:   if i >= N goto L21
+     4:   t1 = i * N
+     5:   t2 = t1 + i
+     6:   t3 = t2 * 4
+     7:   t4 = m[t3]
+     8:   t = t + t4
+  L20:
+     9:   i = i + 1
+    10:   goto L19
+  L21:
+    11:   return t
+END trace
+
+FUNCTION mixed(a, b, c, d, e)   returns REAL
+     1:   s1 = a + b
+     2:   s2 = b + c
+     3:   s3 = c + d
+     4:   s4 = d + e
+     5:   s5 = e + a
+     6:   t1 = s1 * s2
+     7:   t2 = s3 * s4
+     8:   t3 = t1 - t2
+     9:   p = t3 + s5
+    10:   t4 = s1 + s2
+    11:   t5 = t4 + s3
+    12:   t6 = t5 + s4
+    13:   t7 = t6 + s5
+    14:   t8 = (REAL) t7
+    15:   q = t8 / 2.0
+    16:   t9 = (REAL) p
+    17:   t10 = t9 + q
+    18:   t11 = a * b
+    19:   t12 = t11 * c
+    20:   t13 = (REAL) t12
+    21:   t14 = t10 - t13
+    22:   t15 = d % 4
+    23:   t16 = (REAL) t15
+    24:   t17 = t14 + t16
+    25:   t18 = e / 2
+    26:   t19 = (REAL) t18
+    27:   t20 = t17 - t19
+    28:   return t20
+END mixed
+
+FUNCTION main()   returns VOID
+     1:   N = 3
+     2:   param &a
+     3:   param 3
+     4:   call fill, 2
+     5:   param &b
+     6:   param 7
+     7:   call fill, 2
+     8:   param &a
+     9:   param &b
+    10:   param &c
+    11:   call multiply, 3
+    12:   param "A ="
+    13:   param &a
+    14:   call printMatrix, 2
+    15:   param "B ="
+    16:   param &b
+    17:   call printMatrix, 2
+    18:   param "A x B ="
+    19:   param &c
+    20:   call printMatrix, 2
+    21:   print "trace(A x B) = "
+    22:   param &c
+    23:   t1 = call trace, 1
+    24:   print t1
+    25:   println
+    26:   print "mixed(1,2,3,4,5) = "
+    27:   param 1
+    28:   param 2
+    29:   param 3
+    30:   param 4
+    31:   param 5
+    32:   t2 = call mixed, 5
+    33:   print t2
+    34:   println
+    35:   x = 7
+    36:   y = 3
+    37:   print "mixed(x,y,x+y,x*y,x-y) = "
+    38:   t3 = x + y
+    39:   t4 = x * y
+    40:   t5 = x - y
+    41:   param x
+    42:   param y
+    43:   param t3
+    44:   param t4
+    45:   param t5
+    46:   t6 = call mixed, 5
+    47:   print t6
+    48:   println
+    49:   return
+END main
+
+  Total: 150 instructions, 21 labels.
+
+--- 5.2 Quadruples  (op, arg1, arg2, result) --------------------------------
+Function fill
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | =      | 0    |      | i      | NUM  |
+| 1  | label  |      |      | L1     |      |
+| 2  | *      | N    | N    | t1     | NUM  |
+| 3  | if>=   | i    | t1   | L3     | NUM  |
+| 4  | *      | i    | 4    | t2     | NUM  |
+| 5  | +      | i    | 1    | t3     | NUM  |
+| 6  | *      | seed | t3   | t4     | NUM  |
+| 7  | *      | i    | i    | t5     | NUM  |
+| 8  | +      | t4   | t5   | t6     | NUM  |
+| 9  | %      | t6   | 10   | t7     | NUM  |
+| 10 | []=    | t2   | t7   | m      | NUM  |
+| 11 | label  |      |      | L2     |      |
+| 12 | +      | i    | 1    | i      | NUM  |
+| 13 | goto   |      |      | L1     |      |
+| 14 | label  |      |      | L3     |      |
+| 15 | return |      |      |        |      |
++----+--------+------+------+--------+------+
+
+Function multiply
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | =      | 0    |      | i      | NUM  |
+| 1  | label  |      |      | L4     |      |
+| 2  | if>=   | i    | N    | L6     | NUM  |
+| 3  | =      | 0    |      | j      | NUM  |
+| 4  | label  |      |      | L7     |      |
+| 5  | if>=   | j    | N    | L9     | NUM  |
+| 6  | =      | 0    |      | sum    | NUM  |
+| 7  | =      | 0    |      | k      | NUM  |
+| 8  | label  |      |      | L10    |      |
+| 9  | if>=   | k    | N    | L12    | NUM  |
+| 10 | *      | i    | N    | t1     | NUM  |
+| 11 | +      | t1   | k    | t2     | NUM  |
+| 12 | *      | t2   | 4    | t3     | NUM  |
+| 13 | =[]    | a    | t3   | t4     | NUM  |
+| 14 | *      | k    | N    | t5     | NUM  |
+| 15 | +      | t5   | j    | t6     | NUM  |
+| 16 | *      | t6   | 4    | t7     | NUM  |
+| 17 | =[]    | b    | t7   | t8     | NUM  |
+| 18 | *      | t4   | t8   | t9     | NUM  |
+| 19 | +      | sum  | t9   | sum    | NUM  |
+| 20 | label  |      |      | L11    |      |
+| 21 | +      | k    | 1    | k      | NUM  |
+| 22 | goto   |      |      | L10    |      |
+| 23 | label  |      |      | L12    |      |
+| 24 | *      | i    | N    | t10    | NUM  |
+| 25 | +      | t10  | j    | t11    | NUM  |
+| 26 | *      | t11  | 4    | t12    | NUM  |
+| 27 | []=    | t12  | sum  | c      | NUM  |
+| 28 | label  |      |      | L8     |      |
+| 29 | +      | j    | 1    | j      | NUM  |
+| 30 | goto   |      |      | L7     |      |
+| 31 | label  |      |      | L9     |      |
+| 32 | label  |      |      | L5     |      |
+| 33 | +      | i    | 1    | i      | NUM  |
+| 34 | goto   |      |      | L4     |      |
+| 35 | label  |      |      | L6     |      |
+| 36 | return |      |      |        |      |
++----+--------+------+------+--------+------+
+
+Function printMatrix
++----+---------+-------+------+--------+------+
+| #  | op      | arg1  | arg2 | result | type |
++----+---------+-------+------+--------+------+
+| 0  | print   | title |      |        | TEXT |
+| 1  | println |       |      |        |      |
+| 2  | =       | 0     |      | i      | NUM  |
+| 3  | label   |       |      | L13    |      |
+| 4  | if>=    | i     | N    | L15    | NUM  |
+| 5  | =       | "  "  |      | row    | TEXT |
+| 6  | =       | 0     |      | j      | NUM  |
+| 7  | label   |       |      | L16    |      |
+| 8  | if>=    | j     | N    | L18    | NUM  |
+| 9  | *       | i     | N    | t1     | NUM  |
+| 10 | +       | t1    | j    | t2     | NUM  |
+| 11 | *       | t2    | 4    | t3     | NUM  |
+| 12 | =[]     | m     | t3   | t4     | NUM  |
+| 13 | conv    | t4    |      | t5     | TEXT |
+| 14 | concat  | row   | t5   | t6     | TEXT |
+| 15 | concat  | t6    | " "  | row    | TEXT |
+| 16 | label   |       |      | L17    |      |
+| 17 | +       | j     | 1    | j      | NUM  |
+| 18 | goto    |       |      | L16    |      |
+| 19 | label   |       |      | L18    |      |
+| 20 | print   | row   |      |        | TEXT |
+| 21 | println |       |      |        |      |
+| 22 | label   |       |      | L14    |      |
+| 23 | +       | i     | 1    | i      | NUM  |
+| 24 | goto    |       |      | L13    |      |
+| 25 | label   |       |      | L15    |      |
+| 26 | return  |       |      |        |      |
++----+---------+-------+------+--------+------+
+
+Function trace
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | =      | 0    |      | t      | NUM  |
+| 1  | =      | 0    |      | i      | NUM  |
+| 2  | label  |      |      | L19    |      |
+| 3  | if>=   | i    | N    | L21    | NUM  |
+| 4  | *      | i    | N    | t1     | NUM  |
+| 5  | +      | t1   | i    | t2     | NUM  |
+| 6  | *      | t2   | 4    | t3     | NUM  |
+| 7  | =[]    | m    | t3   | t4     | NUM  |
+| 8  | +      | t    | t4   | t      | NUM  |
+| 9  | label  |      |      | L20    |      |
+| 10 | +      | i    | 1    | i      | NUM  |
+| 11 | goto   |      |      | L19    |      |
+| 12 | label  |      |      | L21    |      |
+| 13 | return | t    |      |        | NUM  |
++----+--------+------+------+--------+------+
+
+Function mixed
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | +      | a    | b    | s1     | NUM  |
+| 1  | +      | b    | c    | s2     | NUM  |
+| 2  | +      | c    | d    | s3     | NUM  |
+| 3  | +      | d    | e    | s4     | NUM  |
+| 4  | +      | e    | a    | s5     | NUM  |
+| 5  | *      | s1   | s2   | t1     | NUM  |
+| 6  | *      | s3   | s4   | t2     | NUM  |
+| 7  | -      | t1   | t2   | t3     | NUM  |
+| 8  | +      | t3   | s5   | p      | NUM  |
+| 9  | +      | s1   | s2   | t4     | NUM  |
+| 10 | +      | t4   | s3   | t5     | NUM  |
+| 11 | +      | t5   | s4   | t6     | NUM  |
+| 12 | +      | t6   | s5   | t7     | NUM  |
+| 13 | conv   | t7   |      | t8     | REAL |
+| 14 | /      | t8   | 2.0  | q      | REAL |
+| 15 | conv   | p    |      | t9     | REAL |
+| 16 | +      | t9   | q    | t10    | REAL |
+| 17 | *      | a    | b    | t11    | NUM  |
+| 18 | *      | t11  | c    | t12    | NUM  |
+| 19 | conv   | t12  |      | t13    | REAL |
+| 20 | -      | t10  | t13  | t14    | REAL |
+| 21 | %      | d    | 4    | t15    | NUM  |
+| 22 | conv   | t15  |      | t16    | REAL |
+| 23 | +      | t14  | t16  | t17    | REAL |
+| 24 | /      | e    | 2    | t18    | NUM  |
+| 25 | conv   | t18  |      | t19    | REAL |
+| 26 | -      | t17  | t19  | t20    | REAL |
+| 27 | return | t20  |      |        | REAL |
++----+--------+------+------+--------+------+
+
+Function main
++----+---------+-----------------------------+------+--------+------+
+| #  | op      | arg1                        | arg2 | result | type |
++----+---------+-----------------------------+------+--------+------+
+| 0  | =       | 3                           |      | N      | NUM  |
+| 1  | param&  | a                           |      |        | NUM  |
+| 2  | param   | 3                           |      |        | NUM  |
+| 3  | call    | fill                        | 2    |        |      |
+| 4  | param&  | b                           |      |        | NUM  |
+| 5  | param   | 7                           |      |        | NUM  |
+| 6  | call    | fill                        | 2    |        |      |
+| 7  | param&  | a                           |      |        | NUM  |
+| 8  | param&  | b                           |      |        | NUM  |
+| 9  | param&  | c                           |      |        | NUM  |
+| 10 | call    | multiply                    | 3    |        |      |
+| 11 | param   | "A ="                       |      |        | TEXT |
+| 12 | param&  | a                           |      |        | NUM  |
+| 13 | call    | printMatrix                 | 2    |        |      |
+| 14 | param   | "B ="                       |      |        | TEXT |
+| 15 | param&  | b                           |      |        | NUM  |
+| 16 | call    | printMatrix                 | 2    |        |      |
+| 17 | param   | "A x B ="                   |      |        | TEXT |
+| 18 | param&  | c                           |      |        | NUM  |
+| 19 | call    | printMatrix                 | 2    |        |      |
+| 20 | print   | "trace(A x B) = "           |      |        | TEXT |
+| 21 | param&  | c                           |      |        | NUM  |
+| 22 | call    | trace                       | 1    | t1     | NUM  |
+| 23 | print   | t1                          |      |        | NUM  |
+| 24 | println |                             |      |        |      |
+| 25 | print   | "mixed(1,2,3,4,5) = "       |      |        | TEXT |
+| 26 | param   | 1                           |      |        | NUM  |
+| 27 | param   | 2                           |      |        | NUM  |
+| 28 | param   | 3                           |      |        | NUM  |
+| 29 | param   | 4                           |      |        | NUM  |
+| 30 | param   | 5                           |      |        | NUM  |
+| 31 | call    | mixed                       | 5    | t2     | REAL |
+| 32 | print   | t2                          |      |        | REAL |
+| 33 | println |                             |      |        |      |
+| 34 | =       | 7                           |      | x      | NUM  |
+| 35 | =       | 3                           |      | y      | NUM  |
+| 36 | print   | "mixed(x,y,x+y,x*y,x-y) = " |      |        | TEXT |
+| 37 | +       | x                           | y    | t3     | NUM  |
+| 38 | *       | x                           | y    | t4     | NUM  |
+| 39 | -       | x                           | y    | t5     | NUM  |
+| 40 | param   | x                           |      |        | NUM  |
+| 41 | param   | y                           |      |        | NUM  |
+| 42 | param   | t3                          |      |        | NUM  |
+| 43 | param   | t4                          |      |        | NUM  |
+| 44 | param   | t5                          |      |        | NUM  |
+| 45 | call    | mixed                       | 5    | t6     | REAL |
+| 46 | print   | t6                          |      |        | REAL |
+| 47 | println |                             |      |        |      |
+| 48 | return  |                             |      |        |      |
++----+---------+-----------------------------+------+--------+------+
+
+
+--- 5.3 Triples for function multiply  (results referenced by position) -----
++------+--------+------+----------+
+| #    | op     | arg1 | arg2     |
++------+--------+------+----------+
+| (0)  | =      | i    | 0        |
+| (1)  | if>=   | i    | N -> L6  |
+| (2)  | =      | j    | 0        |
+| (3)  | if>=   | j    | N -> L9  |
+| (4)  | =      | sum  | 0        |
+| (5)  | =      | k    | 0        |
+| (6)  | if>=   | k    | N -> L12 |
+| (7)  | *      | i    | N        |
+| (8)  | +      | (7)  | k        |
+| (9)  | *      | (8)  | 4        |
+| (10) | =[]    | a    | (9)      |
+| (11) | *      | k    | N        |
+| (12) | +      | (11) | j        |
+| (13) | *      | (12) | 4        |
+| (14) | =[]    | b    | (13)     |
+| (15) | *      | (10) | (14)     |
+| (16) | +      | sum  | (15)     |
+| (17) | +      | k    | 1        |
+| (18) | goto   |      | L10      |
+| (19) | *      | i    | N        |
+| (20) | +      | (19) | j        |
+| (21) | *      | (20) | 4        |
+| (22) | []=    | (21) | sum      |
+| (23) | +      | j    | 1        |
+| (24) | goto   |      | L7       |
+| (25) | +      | i    | 1        |
+| (26) | goto   |      | L4       |
+| (27) | return |      |          |
++------+--------+------+----------+
+
+--- 5.4 Translation-scheme actions applied (labels chosen for each construct) --
+  line 7: S -> FOR (I; B; U) S1   test = L1, continue = L2, B.false = L3
+  line 14: S -> FOR (I; B; U) S1   test = L10, continue = L11, B.false = L12
+  line 12: S -> FOR (I; B; U) S1   test = L7, continue = L8, B.false = L9
+  line 11: S -> FOR (I; B; U) S1   test = L4, continue = L5, B.false = L6
+  line 26: S -> FOR (I; B; U) S1   test = L16, continue = L17, B.false = L18
+  line 24: S -> FOR (I; B; U) S1   test = L13, continue = L14, B.false = L15
+  line 33: S -> FOR (I; B; U) S1   test = L19, continue = L20, B.false = L21
+  line 46: array a[9] width 4 -> 0 element store(s)  a[i*w] = e
+  line 46: array b[9] width 4 -> 0 element store(s)  a[i*w] = e
+  line 46: array c[9] width 4 -> 0 element store(s)  a[i*w] = e
+
+  Instruction mix:  %=2  *=20  +=29  -=4  /=2  ==13  =[]=4  []==2  call=9  concat=2  conv=6  goto=7  if relop goto=7  label=21  param=15  param&=9  print=8  println=5  return=6

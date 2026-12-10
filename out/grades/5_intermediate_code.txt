@@ -1,0 +1,126 @@
+==============================================================================
+  PHASE 5 : INTERMEDIATE CODE GENERATION  (three-address code)
+==============================================================================
+  Instruction forms:  x = y op z | x = op y | x = y | x = a[i] | a[i] = y | goto L | if x relop y goto L |
+  if x goto L | ifFalse x goto L | param x | param &a | x = call f, n | return [x] | read x | print x | println
+  Arrays: element offset = index * width  (NUM 4, REAL 8, LETTER 1, FLAG 1, TEXT 8 bytes).
+  Booleans in conditions use jumping (short-circuit) code; CHOOSE becomes a sequence of tests.
+
+--- 5.1 Three-address code --------------------------------------------------
+FUNCTION grade(m)   returns TEXT
+     1:   if m < 85 goto L1
+     2:   return "A"
+     3:   goto L2
+  L1:
+     4:   if m < 70 goto L3
+     5:   return "B"
+     6:   goto L4
+  L3:
+     7:   return "C"
+  L4:
+  L2:
+     8:   return
+END grade
+
+FUNCTION main()   returns VOID
+     1:   marks[0] = 91
+     2:   marks[4] = 74
+     3:   marks[8] = 60
+     4:   i = 0
+  L5:
+     5:   if i >= 3 goto L7
+     6:   print "student "
+     7:   t1 = i + 1
+     8:   print t1
+     9:   print ": "
+    10:   t2 = i * 4
+    11:   t3 = marks[t2]
+    12:   print t3
+    13:   print " -> "
+    14:   t4 = i * 4
+    15:   t5 = marks[t4]
+    16:   param t5
+    17:   t6 = call grade, 1
+    18:   print t6
+    19:   println
+  L6:
+    20:   i = i + 1
+    21:   goto L5
+  L7:
+    22:   return
+END main
+
+  Total: 30 instructions, 7 labels.
+
+--- 5.2 Quadruples  (op, arg1, arg2, result) --------------------------------
+Function grade
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | if<    | m    | 85   | L1     | NUM  |
+| 1  | return | "A"  |      |        | TEXT |
+| 2  | goto   |      |      | L2     |      |
+| 3  | label  |      |      | L1     |      |
+| 4  | if<    | m    | 70   | L3     | NUM  |
+| 5  | return | "B"  |      |        | TEXT |
+| 6  | goto   |      |      | L4     |      |
+| 7  | label  |      |      | L3     |      |
+| 8  | return | "C"  |      |        | TEXT |
+| 9  | label  |      |      | L4     |      |
+| 10 | label  |      |      | L2     |      |
+| 11 | return |      |      |        |      |
++----+--------+------+------+--------+------+
+
+Function main
++----+---------+------------+------+--------+------+
+| #  | op      | arg1       | arg2 | result | type |
++----+---------+------------+------+--------+------+
+| 0  | []=     | 0          | 91   | marks  | NUM  |
+| 1  | []=     | 4          | 74   | marks  | NUM  |
+| 2  | []=     | 8          | 60   | marks  | NUM  |
+| 3  | =       | 0          |      | i      | NUM  |
+| 4  | label   |            |      | L5     |      |
+| 5  | if>=    | i          | 3    | L7     | NUM  |
+| 6  | print   | "student " |      |        | TEXT |
+| 7  | +       | i          | 1    | t1     | NUM  |
+| 8  | print   | t1         |      |        | NUM  |
+| 9  | print   | ": "       |      |        | TEXT |
+| 10 | *       | i          | 4    | t2     | NUM  |
+| 11 | =[]     | marks      | t2   | t3     | NUM  |
+| 12 | print   | t3         |      |        | NUM  |
+| 13 | print   | " -> "     |      |        | TEXT |
+| 14 | *       | i          | 4    | t4     | NUM  |
+| 15 | =[]     | marks      | t4   | t5     | NUM  |
+| 16 | param   | t5         |      |        | NUM  |
+| 17 | call    | grade      | 1    | t6     | TEXT |
+| 18 | print   | t6         |      |        | TEXT |
+| 19 | println |            |      |        |      |
+| 20 | label   |            |      | L6     |      |
+| 21 | +       | i          | 1    | i      | NUM  |
+| 22 | goto    |            |      | L5     |      |
+| 23 | label   |            |      | L7     |      |
+| 24 | return  |            |      |        |      |
++----+---------+------------+------+--------+------+
+
+
+--- 5.3 Triples for function grade  (results referenced by position) --------
++-----+--------+------+----------+
+| #   | op     | arg1 | arg2     |
++-----+--------+------+----------+
+| (0) | if<    | m    | 85 -> L1 |
+| (1) | return | "A"  |          |
+| (2) | goto   |      | L2       |
+| (3) | if<    | m    | 70 -> L3 |
+| (4) | return | "B"  |          |
+| (5) | goto   |      | L4       |
+| (6) | return | "C"  |          |
+| (7) | return |      |          |
++-----+--------+------+----------+
+
+--- 5.4 Translation-scheme actions applied (labels chosen for each construct) --
+  line 4: S -> IF (B) S1 ELSE S2   B.false = L3, S.next = L4
+  line 3: S -> IF (B) S1 ELSE S2   B.false = L1, S.next = L2
+  line 8: array marks[3] width 4 -> 3 element store(s)  a[i*w] = e
+  line 9: S -> FOR (I; B; U) S1   test = L5, continue = L6, B.false = L7
+
+  Instruction mix:  *=2  +=2  ==1  =[]=2  []==3  call=1  goto=3  if relop goto=3  label=7  param=1  print=6  println=1  return=5

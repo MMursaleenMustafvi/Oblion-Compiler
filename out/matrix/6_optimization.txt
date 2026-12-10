@@ -1,0 +1,857 @@
+==============================================================================
+  PHASE 6 : CODE OPTIMIZATION
+==============================================================================
+
+--- 6.1 Basic blocks and control-flow graph of the ORIGINAL code ------------
+  Leaders: (1) the first instruction, (2) every jump target (label), (3) every instruction after a jump
+  or return.  A block runs from a leader up to (not including) the next leader.
+
+  Function fill: 5 basic blocks
+  B0   (quads 0..0)   pred: {}   succ: {B1}
+          i = 0
+  B1   (quads 1..3)   pred: {B0,B3}   succ: {B4,B2}
+        L1:
+          t1 = N * N
+          if i >= t1 goto L3
+  B2   (quads 4..10)   pred: {B1}   succ: {B3}
+          t2 = i * 4
+          t3 = i + 1
+          t4 = seed * t3
+          t5 = i * i
+          t6 = t4 + t5
+          t7 = t6 % 10
+          m[t2] = t7
+  B3   (quads 11..13)   pred: {B2}   succ: {B1}
+        L2:
+          i = i + 1
+          goto L1
+  B4   (quads 14..15)   pred: {B1}   succ: {}
+        L3:
+          return
+
+  Function multiply: 12 basic blocks
+  B0   (quads 0..0)   pred: {}   succ: {B1}
+          i = 0
+  B1   (quads 1..2)   pred: {B0,B10}   succ: {B11,B2}
+        L4:
+          if i >= N goto L6
+  B2   (quads 3..3)   pred: {B1}   succ: {B3}
+          j = 0
+  B3   (quads 4..5)   pred: {B2,B9}   succ: {B10,B4}
+        L7:
+          if j >= N goto L9
+  B4   (quads 6..7)   pred: {B3}   succ: {B5}
+          sum = 0
+          k = 0
+  B5   (quads 8..9)   pred: {B4,B7}   succ: {B8,B6}
+        L10:
+          if k >= N goto L12
+  B6   (quads 10..19)   pred: {B5}   succ: {B7}
+          t1 = i * N
+          t2 = t1 + k
+          t3 = t2 * 4
+          t4 = a[t3]
+          t5 = k * N
+          t6 = t5 + j
+          t7 = t6 * 4
+          t8 = b[t7]
+          t9 = t4 * t8
+          sum = sum + t9
+  B7   (quads 20..22)   pred: {B6}   succ: {B5}
+        L11:
+          k = k + 1
+          goto L10
+  B8   (quads 23..27)   pred: {B5}   succ: {B9}
+        L12:
+          t10 = i * N
+          t11 = t10 + j
+          t12 = t11 * 4
+          c[t12] = sum
+  B9   (quads 28..30)   pred: {B8}   succ: {B3}
+        L8:
+          j = j + 1
+          goto L7
+  B10   (quads 31..34)   pred: {B3}   succ: {B1}
+        L9:
+        L5:
+          i = i + 1
+          goto L4
+  B11   (quads 35..36)   pred: {B1}   succ: {}
+        L6:
+          return
+
+  Function printMatrix: 9 basic blocks
+  B0   (quads 0..2)   pred: {}   succ: {B1}
+          print title
+          println
+          i = 0
+  B1   (quads 3..4)   pred: {B0,B7}   succ: {B8,B2}
+        L13:
+          if i >= N goto L15
+  B2   (quads 5..6)   pred: {B1}   succ: {B3}
+          row = "  "
+          j = 0
+  B3   (quads 7..8)   pred: {B2,B5}   succ: {B6,B4}
+        L16:
+          if j >= N goto L18
+  B4   (quads 9..15)   pred: {B3}   succ: {B5}
+          t1 = i * N
+          t2 = t1 + j
+          t3 = t2 * 4
+          t4 = m[t3]
+          t5 = (TEXT) t4
+          t6 = concat row, t5
+          row = concat t6, " "
+  B5   (quads 16..18)   pred: {B4}   succ: {B3}
+        L17:
+          j = j + 1
+          goto L16
+  B6   (quads 19..21)   pred: {B3}   succ: {B7}
+        L18:
+          print row
+          println
+  B7   (quads 22..24)   pred: {B6}   succ: {B1}
+        L14:
+          i = i + 1
+          goto L13
+  B8   (quads 25..26)   pred: {B1}   succ: {}
+        L15:
+          return
+
+  Function trace: 5 basic blocks
+  B0   (quads 0..1)   pred: {}   succ: {B1}
+          t = 0
+          i = 0
+  B1   (quads 2..3)   pred: {B0,B3}   succ: {B4,B2}
+        L19:
+          if i >= N goto L21
+  B2   (quads 4..8)   pred: {B1}   succ: {B3}
+          t1 = i * N
+          t2 = t1 + i
+          t3 = t2 * 4
+          t4 = m[t3]
+          t = t + t4
+  B3   (quads 9..11)   pred: {B2}   succ: {B1}
+        L20:
+          i = i + 1
+          goto L19
+  B4   (quads 12..13)   pred: {B1}   succ: {}
+        L21:
+          return t
+
+  Function mixed: 1 basic blocks
+  B0   (quads 0..27)   pred: {}   succ: {}
+          s1 = a + b
+          s2 = b + c
+          s3 = c + d
+          s4 = d + e
+          s5 = e + a
+          t1 = s1 * s2
+          t2 = s3 * s4
+          t3 = t1 - t2
+          p = t3 + s5
+          t4 = s1 + s2
+          t5 = t4 + s3
+          t6 = t5 + s4
+          t7 = t6 + s5
+          t8 = (REAL) t7
+          q = t8 / 2.0
+          t9 = (REAL) p
+          t10 = t9 + q
+          t11 = a * b
+          t12 = t11 * c
+          t13 = (REAL) t12
+          t14 = t10 - t13
+          t15 = d % 4
+          t16 = (REAL) t15
+          t17 = t14 + t16
+          t18 = e / 2
+          t19 = (REAL) t18
+          t20 = t17 - t19
+          return t20
+
+  Function main: 1 basic blocks
+  B0   (quads 0..48)   pred: {}   succ: {}
+          N = 3
+          param &a
+          param 3
+          call fill, 2
+          param &b
+          param 7
+          call fill, 2
+          param &a
+          param &b
+          param &c
+          call multiply, 3
+          param "A ="
+          param &a
+          call printMatrix, 2
+          param "B ="
+          param &b
+          call printMatrix, 2
+          param "A x B ="
+          param &c
+          call printMatrix, 2
+          print "trace(A x B) = "
+          param &c
+          t1 = call trace, 1
+          print t1
+          println
+          print "mixed(1,2,3,4,5) = "
+          param 1
+          param 2
+          param 3
+          param 4
+          param 5
+          t2 = call mixed, 5
+          print t2
+          println
+          x = 7
+          y = 3
+          print "mixed(x,y,x+y,x*y,x-y) = "
+          t3 = x + y
+          t4 = x * y
+          t5 = x - y
+          param x
+          param y
+          param t3
+          param t4
+          param t5
+          t6 = call mixed, 5
+          print t6
+          println
+          return
+
+
+--- 6.2 DAG representation of the basic blocks (original code) --------------
+  fill / B2:
+      n0:   leaf i0                 
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t2
+      n3:   const 1                 
+      n4:   [+] n0, n3               labels: t3
+      n5:   leaf seed0              
+      n6:   [*] n4, n5               labels: t4
+      n7:   [*] n0, n0               labels: t5
+      n8:   [+] n6, n7               labels: t6
+      n9:   const 10                
+      n10:  [%] n8, n9               labels: t7
+      n11:  leaf m0                 
+      n12:  [[]=] n2, n10            labels: m[]
+
+  multiply / B6:
+      n0:   leaf i0                 
+      n1:   leaf N0                 
+      n2:   [*] n0, n1               labels: t1
+      n3:   leaf k0                 
+      n4:   [+] n2, n3               labels: t2
+      n5:   const 4                 
+      n6:   [*] n4, n5               labels: t3
+      n7:   leaf a0                 
+      n8:   [=[]] n7, n6             labels: t4
+      n9:   [*] n1, n3               labels: t5
+      n10:  leaf j0                 
+      n11:  [+] n9, n10              labels: t6
+      n12:  [*] n5, n11              labels: t7
+      n13:  leaf b0                 
+      n14:  [=[]] n13, n12           labels: t8
+      n15:  [*] n8, n14              labels: t9
+      n16:  leaf sum0               
+      n17:  [+] n15, n16             labels: sum
+
+  multiply / B8:
+      n0:   leaf i0                 
+      n1:   leaf N0                 
+      n2:   [*] n0, n1               labels: t10
+      n3:   leaf j0                 
+      n4:   [+] n2, n3               labels: t11
+      n5:   const 4                 
+      n6:   [*] n4, n5               labels: t12
+      n7:   leaf c0                 
+      n8:   leaf sum0               
+      n9:   [[]=] n6, n8             labels: c[]
+
+  printMatrix / B4:
+      n0:   leaf i0                 
+      n1:   leaf N0                 
+      n2:   [*] n0, n1               labels: t1
+      n3:   leaf j0                 
+      n4:   [+] n2, n3               labels: t2
+      n5:   const 4                 
+      n6:   [*] n4, n5               labels: t3
+      n7:   leaf m0                 
+      n8:   [=[]] n7, n6             labels: t4
+      n9:   [(TEXT)] n8              labels: t5
+      n10:  leaf row0               
+      n11:  [concat] n10, n9         labels: t6
+      n12:  const " "               
+      n13:  [concat] n11, n12        labels: row
+
+  trace / B2:
+      n0:   leaf i0                 
+      n1:   leaf N0                 
+      n2:   [*] n0, n1               labels: t1
+      n3:   [+] n0, n2               labels: t2
+      n4:   const 4                 
+      n5:   [*] n3, n4               labels: t3
+      n6:   leaf m0                 
+      n7:   [=[]] n6, n5             labels: t4
+      n8:   leaf t0                 
+      n9:   [+] n7, n8               labels: t
+
+  mixed / B0:
+      n0:   leaf a0                 
+      n1:   leaf b0                 
+      n2:   [+] n0, n1               labels: s1
+      n3:   leaf c0                 
+      n4:   [+] n1, n3               labels: s2
+      n5:   leaf d0                 
+      n6:   [+] n3, n5               labels: s3
+      n7:   leaf e0                 
+      n8:   [+] n5, n7               labels: s4
+      n9:   [+] n0, n7               labels: s5
+      n10:  [*] n2, n4               labels: t1
+      n11:  [*] n6, n8               labels: t2
+      n12:  [-] n10, n11             labels: t3
+      n13:  [+] n9, n12              labels: p
+      n14:  [+] n2, n4               labels: t4
+      n15:  [+] n6, n14              labels: t5
+      n16:  [+] n8, n15              labels: t6
+      n17:  [+] n9, n16              labels: t7
+      n18:  [(REAL)] n17             labels: t8
+      n19:  const 2.0               
+      n20:  [/] n18, n19             labels: q
+      n21:  [(REAL)] n13             labels: t9
+      n22:  [+] n20, n21             labels: t10
+      n23:  [*] n0, n1               labels: t11
+      n24:  [*] n3, n23              labels: t12
+      n25:  [(REAL)] n24             labels: t13
+      n26:  [-] n22, n25             labels: t14
+      n27:  const 4                 
+      n28:  [%] n5, n27              labels: t15
+      n29:  [(REAL)] n28             labels: t16
+      n30:  [+] n26, n29             labels: t17
+      n31:  const 2                 
+      n32:  [/] n7, n31              labels: t18
+      n33:  [(REAL)] n32             labels: t19
+      n34:  [-] n30, n33             labels: t20
+      n35:  [return] n34            
+
+  main / B0:
+      n0:   const 3                  labels: N, y
+      n1:   [param] n0              
+      n2:   [call fill]             
+      n3:   const 7                  labels: x
+      n4:   [param] n3              
+      n5:   [call fill]             
+      n6:   [call multiply]         
+      n7:   const "A ="             
+      n8:   [param] n7              
+      n9:   [call printMatrix]      
+      n10:  const "B ="             
+      n11:  [param] n10             
+      n12:  [call printMatrix]      
+      n13:  const "A x B ="         
+      n14:  [param] n13             
+      n15:  [call printMatrix]      
+      n16:  const "trace(A x B) = " 
+      n17:  [print] n16             
+      n18:  [call trace]             labels: t1
+      n19:  [print] n18             
+      n20:  const "mixed(1,2,3,4,5) = "
+      n21:  [print] n20             
+      n22:  const 1                 
+      n23:  [param] n22             
+      n24:  const 2                 
+      n25:  [param] n24             
+      n26:  [param] n0              
+      n27:  const 4                 
+      n28:  [param] n27             
+      n29:  const 5                 
+      n30:  [param] n29             
+      n31:  [call mixed]             labels: t2
+      n32:  [print] n31             
+      n33:  const "mixed(x,y,x+y,x*y,x-y) = "
+      n34:  [print] n33             
+      n35:  [+] n0, n3               labels: t3
+      n36:  [*] n0, n3               labels: t4
+      n37:  [-] n3, n0               labels: t5
+      n38:  [param] n3              
+      n39:  [param] n0              
+      n40:  [param] n35             
+      n41:  [param] n36             
+      n42:  [param] n37             
+      n43:  [call mixed]             labels: t6
+      n44:  [print] n43             
+
+  (leaf x0 = initial value of x on entry to the block; 'labels' = names holding the node's value at
+   the end of the block.  A node with several labels, or reached twice, is a common subexpression.)
+
+--- 6.3 Loops (dominators and back edges) -----------------------------------
+  [fill] natural loop: header B1, blocks {B1, B2}, back edge B2 -> B1
+  [multiply] natural loop: header B5, blocks {B5, B6}, back edge B6 -> B5
+  [multiply] natural loop: header B3, blocks {B3, B4, B5, B6, B7}, back edge B7 -> B3
+  [multiply] natural loop: header B1, blocks {B1, B2, B3, B4, B5, B6, B7, B8}, back edge B8 -> B1
+  [printMatrix] natural loop: header B3, blocks {B3, B4}, back edge B4 -> B3
+  [printMatrix] natural loop: header B1, blocks {B1, B2, B3, B4, B5}, back edge B5 -> B1
+  [trace] natural loop: header B1, blocks {B1, B2}, back edge B2 -> B1
+
+--- 6.4 Optimisations applied (each change shown as  before  =>  after) -----
+
+  [1] Constant folding & algebraic simplification   (3 changes)
+  Operations whose operands are constants are evaluated at compile time (4 * 8 => 32), identities such as
+  x+0, x*1, x*0, x-x are simplified, and conditional jumps on constant conditions become 'goto' or vanish.
+      [main] line 56: t3 = 7 + 3                     =>  t3 = 10
+      [main] line 56: t4 = 7 * 3                     =>  t4 = 21
+      [main] line 56: t5 = 7 - 3                     =>  t5 = 4
+
+  [2] Constant propagation (global)   (8 changes)
+  Iterative forward data-flow analysis over the CFG with the lattice UNDEF > CONST c > NAC.  Uses of a
+  variable whose value is the same constant on every path are replaced by that constant (enables folding).
+      [main] line 56: t3 = x + y                     =>  t3 = 7 + 3
+      [main] line 56: t4 = x * y                     =>  t4 = 7 * 3
+      [main] line 56: t5 = x - y                     =>  t5 = 7 - 3
+      [main] line 56: param x                        =>  param 7
+      [main] line 56: param y                        =>  param 3
+      [main] line 56: param t3                       =>  param 10
+      [main] line 56: param t4                       =>  param 21
+      [main] line 56: param t5                       =>  param 4
+
+  [3] Copy propagation (global)   (2 changes)
+  Available-copies analysis: after 'x = y', later uses of x are replaced by y while neither x nor y is
+  redefined on any path; the copy then often becomes dead.
+      [fill] line 7: t4 = seed * t3                 =>  t4 = seed * t8
+      [multiply] line 17: t11 = t10 + j                  =>  t11 = t1 + j
+
+  [4] Common subexpression elimination (local, DAG-based)   (1 change)
+  Each basic block is turned into a DAG (value numbering).  If an expression node already exists and its
+  value is still held by some name, the recomputation is replaced by a copy from that name.
+      [multiply] line 17: t10 = i * N                    =>  t10 = t1
+
+  [5] Common subexpression elimination (global, available expressions)   (1 change)
+  Available-expressions analysis across blocks: an expression computed on every path to a point (and not
+  killed) is saved in a new temporary at each computation and reused instead of recomputed.
+      [fill] line 7: i = i + 1                      =>  i = t8   (value saved in t8 at: t3 = i + 1)
+
+  [6] Dead-code elimination (liveness)   (7 changes)
+  Backward live-variable analysis; an assignment whose target is never used afterwards (and has no side
+  effect) is deleted.  Repeated until nothing changes.
+      [fill] line 7: t3 = t8                        =>  (removed: 't3' is never used afterwards)
+      [multiply] line 17: t10 = t1                       =>  (removed: 't10' is never used afterwards)
+      [main] line 56: t5 = 4                         =>  (removed: 't5' is never used afterwards)
+      [main] line 56: t4 = 21                        =>  (removed: 't4' is never used afterwards)
+      [main] line 56: t3 = 10                        =>  (removed: 't3' is never used afterwards)
+      [main] line 55: y = 3                          =>  (removed: 'y' is never used afterwards)
+      [main] line 55: x = 7                          =>  (removed: 'x' is never used afterwards)
+
+  [7] Unreachable code & jump optimization   (0 changes)
+  Blocks not reachable from the entry are removed; jumps to jumps are threaded; 'if c goto L1; goto L2; L1:'
+  becomes 'ifNot c goto L2'; jumps to the next instruction and unused labels are deleted.
+      (no opportunity in this program)
+
+  [8] Loop-invariant code motion   (5 changes)
+  Natural loops are found from back edges (n -> h where h dominates n).  Computations whose operands do not
+  change inside the loop are moved to a new preheader block, so they run once instead of every iteration.
+      [fill] line 7: t1 = N * N                     =>  moved out of loop (header B1) into preheader L22
+      [multiply] line 15: t1 = i * N                     =>  moved out of loop (header B5) into preheader L23
+      [multiply] line 15: t1 = i * N                     =>  moved out of loop (header B3) into preheader L24
+      [multiply] line 17: t10 = i * N                    =>  moved out of loop (header B3) into preheader L24
+      [printMatrix] line 26: t1 = i * N                     =>  moved out of loop (header B3) into preheader L25
+
+  [9] Strength reduction of induction variables   (0 changes)
+  For a basic induction variable i (i = i +/- c only) a derived value t = i * k is replaced by a new
+  variable s initialised to i*k in the preheader and increased by c*k next to every update of i:
+  an expensive multiplication per iteration becomes an addition.
+      (no opportunity in this program)
+
+  [10] Machine-dependent optimisation: peephole optimisation of the target code (Phase 7).
+  Global optimisation = the data-flow based passes above (constant/copy propagation, global CSE,
+  liveness-based dead-code elimination, loop optimisation), iterated 14 rounds to a fixed point.
+
+--- 6.5 Optimized three-address code ----------------------------------------
+FUNCTION fill(m, seed)   returns VOID
+     1:   i = 0
+     2:   t1 = N * N
+  L1:
+     3:   if i >= t1 goto L3
+     4:   t2 = i * 4
+     5:   t8 = i + 1
+     6:   t4 = seed * t8
+     7:   t5 = i * i
+     8:   t6 = t4 + t5
+     9:   t7 = t6 % 10
+    10:   m[t2] = t7
+    11:   i = t8
+    12:   goto L1
+  L3:
+    13:   return
+END fill
+
+FUNCTION multiply(a, b, c)   returns VOID
+     1:   i = 0
+  L4:
+     2:   if i >= N goto L6
+     3:   j = 0
+     4:   t1 = i * N
+  L7:
+     5:   if j >= N goto L9
+     6:   sum = 0
+     7:   k = 0
+  L10:
+     8:   if k >= N goto L12
+     9:   t2 = t1 + k
+    10:   t3 = t2 * 4
+    11:   t4 = a[t3]
+    12:   t5 = k * N
+    13:   t6 = t5 + j
+    14:   t7 = t6 * 4
+    15:   t8 = b[t7]
+    16:   t9 = t4 * t8
+    17:   sum = sum + t9
+    18:   k = k + 1
+    19:   goto L10
+  L12:
+    20:   t11 = t1 + j
+    21:   t12 = t11 * 4
+    22:   c[t12] = sum
+    23:   j = j + 1
+    24:   goto L7
+  L9:
+    25:   i = i + 1
+    26:   goto L4
+  L6:
+    27:   return
+END multiply
+
+FUNCTION printMatrix(title, m)   returns VOID
+     1:   print title
+     2:   println
+     3:   i = 0
+  L13:
+     4:   if i >= N goto L15
+     5:   row = "  "
+     6:   j = 0
+     7:   t1 = i * N
+  L16:
+     8:   if j >= N goto L18
+     9:   t2 = t1 + j
+    10:   t3 = t2 * 4
+    11:   t4 = m[t3]
+    12:   t5 = (TEXT) t4
+    13:   t6 = concat row, t5
+    14:   row = concat t6, " "
+    15:   j = j + 1
+    16:   goto L16
+  L18:
+    17:   print row
+    18:   println
+    19:   i = i + 1
+    20:   goto L13
+  L15:
+    21:   return
+END printMatrix
+
+FUNCTION trace(m)   returns NUM
+     1:   t = 0
+     2:   i = 0
+  L19:
+     3:   if i >= N goto L21
+     4:   t1 = i * N
+     5:   t2 = t1 + i
+     6:   t3 = t2 * 4
+     7:   t4 = m[t3]
+     8:   t = t + t4
+     9:   i = i + 1
+    10:   goto L19
+  L21:
+    11:   return t
+END trace
+
+FUNCTION mixed(a, b, c, d, e)   returns REAL
+     1:   s1 = a + b
+     2:   s2 = b + c
+     3:   s3 = c + d
+     4:   s4 = d + e
+     5:   s5 = e + a
+     6:   t1 = s1 * s2
+     7:   t2 = s3 * s4
+     8:   t3 = t1 - t2
+     9:   p = t3 + s5
+    10:   t4 = s1 + s2
+    11:   t5 = t4 + s3
+    12:   t6 = t5 + s4
+    13:   t7 = t6 + s5
+    14:   t8 = (REAL) t7
+    15:   q = t8 / 2.0
+    16:   t9 = (REAL) p
+    17:   t10 = t9 + q
+    18:   t11 = a * b
+    19:   t12 = t11 * c
+    20:   t13 = (REAL) t12
+    21:   t14 = t10 - t13
+    22:   t15 = d % 4
+    23:   t16 = (REAL) t15
+    24:   t17 = t14 + t16
+    25:   t18 = e / 2
+    26:   t19 = (REAL) t18
+    27:   t20 = t17 - t19
+    28:   return t20
+END mixed
+
+FUNCTION main()   returns VOID
+     1:   N = 3
+     2:   param &a
+     3:   param 3
+     4:   call fill, 2
+     5:   param &b
+     6:   param 7
+     7:   call fill, 2
+     8:   param &a
+     9:   param &b
+    10:   param &c
+    11:   call multiply, 3
+    12:   param "A ="
+    13:   param &a
+    14:   call printMatrix, 2
+    15:   param "B ="
+    16:   param &b
+    17:   call printMatrix, 2
+    18:   param "A x B ="
+    19:   param &c
+    20:   call printMatrix, 2
+    21:   print "trace(A x B) = "
+    22:   param &c
+    23:   t1 = call trace, 1
+    24:   print t1
+    25:   println
+    26:   print "mixed(1,2,3,4,5) = "
+    27:   param 1
+    28:   param 2
+    29:   param 3
+    30:   param 4
+    31:   param 5
+    32:   t2 = call mixed, 5
+    33:   print t2
+    34:   println
+    35:   print "mixed(x,y,x+y,x*y,x-y) = "
+    36:   param 7
+    37:   param 3
+    38:   param 10
+    39:   param 21
+    40:   param 4
+    41:   t6 = call mixed, 5
+    42:   print t6
+    43:   println
+    44:   return
+END main
+
+
+--- 6.6 Original vs optimized, side by side ---------------------------------
+
+  FUNCTION fill
+  ORIGINAL  (16 lines)                          | OPTIMIZED  (15 lines)
+  ----------------------------------------------+----------------------------------------------
+      i = 0                                     |     i = 0
+  L1:                                           |     t1 = N * N
+      t1 = N * N                                | L1:
+      if i >= t1 goto L3                        |     if i >= t1 goto L3
+      t2 = i * 4                                |     t2 = i * 4
+      t3 = i + 1                                |     t8 = i + 1
+      t4 = seed * t3                            |     t4 = seed * t8
+      t5 = i * i                                |     t5 = i * i
+      t6 = t4 + t5                              |     t6 = t4 + t5
+      t7 = t6 % 10                              |     t7 = t6 % 10
+      m[t2] = t7                                |     m[t2] = t7
+  L2:                                           |     i = t8
+      i = i + 1                                 |     goto L1
+      goto L1                                   | L3:
+  L3:                                           |     return
+      return                                    | 
+
+  FUNCTION multiply
+  ORIGINAL  (37 lines)                          | OPTIMIZED  (33 lines)
+  ----------------------------------------------+----------------------------------------------
+      i = 0                                     |     i = 0
+  L4:                                           | L4:
+      if i >= N goto L6                         |     if i >= N goto L6
+      j = 0                                     |     j = 0
+  L7:                                           |     t1 = i * N
+      if j >= N goto L9                         | L7:
+      sum = 0                                   |     if j >= N goto L9
+      k = 0                                     |     sum = 0
+  L10:                                          |     k = 0
+      if k >= N goto L12                        | L10:
+      t1 = i * N                                |     if k >= N goto L12
+      t2 = t1 + k                               |     t2 = t1 + k
+      t3 = t2 * 4                               |     t3 = t2 * 4
+      t4 = a[t3]                                |     t4 = a[t3]
+      t5 = k * N                                |     t5 = k * N
+      t6 = t5 + j                               |     t6 = t5 + j
+      t7 = t6 * 4                               |     t7 = t6 * 4
+      t8 = b[t7]                                |     t8 = b[t7]
+      t9 = t4 * t8                              |     t9 = t4 * t8
+      sum = sum + t9                            |     sum = sum + t9
+  L11:                                          |     k = k + 1
+      k = k + 1                                 |     goto L10
+      goto L10                                  | L12:
+  L12:                                          |     t11 = t1 + j
+      t10 = i * N                               |     t12 = t11 * 4
+      t11 = t10 + j                             |     c[t12] = sum
+      t12 = t11 * 4                             |     j = j + 1
+      c[t12] = sum                              |     goto L7
+  L8:                                           | L9:
+      j = j + 1                                 |     i = i + 1
+      goto L7                                   |     goto L4
+  L9:                                           | L6:
+  L5:                                           |     return
+      i = i + 1                                 | 
+      goto L4                                   | 
+  L6:                                           | 
+      return                                    | 
+
+  FUNCTION printMatrix
+  ORIGINAL  (27 lines)                          | OPTIMIZED  (25 lines)
+  ----------------------------------------------+----------------------------------------------
+      print title                               |     print title
+      println                                   |     println
+      i = 0                                     |     i = 0
+  L13:                                          | L13:
+      if i >= N goto L15                        |     if i >= N goto L15
+      row = "  "                                |     row = "  "
+      j = 0                                     |     j = 0
+  L16:                                          |     t1 = i * N
+      if j >= N goto L18                        | L16:
+      t1 = i * N                                |     if j >= N goto L18
+      t2 = t1 + j                               |     t2 = t1 + j
+      t3 = t2 * 4                               |     t3 = t2 * 4
+      t4 = m[t3]                                |     t4 = m[t3]
+      t5 = (TEXT) t4                            |     t5 = (TEXT) t4
+      t6 = concat row, t5                       |     t6 = concat row, t5
+      row = concat t6, " "                      |     row = concat t6, " "
+  L17:                                          |     j = j + 1
+      j = j + 1                                 |     goto L16
+      goto L16                                  | L18:
+  L18:                                          |     print row
+      print row                                 |     println
+      println                                   |     i = i + 1
+  L14:                                          |     goto L13
+      i = i + 1                                 | L15:
+      goto L13                                  |     return
+  L15:                                          | 
+      return                                    | 
+
+  FUNCTION trace
+  ORIGINAL  (14 lines)                          | OPTIMIZED  (13 lines)
+  ----------------------------------------------+----------------------------------------------
+      t = 0                                     |     t = 0
+      i = 0                                     |     i = 0
+  L19:                                          | L19:
+      if i >= N goto L21                        |     if i >= N goto L21
+      t1 = i * N                                |     t1 = i * N
+      t2 = t1 + i                               |     t2 = t1 + i
+      t3 = t2 * 4                               |     t3 = t2 * 4
+      t4 = m[t3]                                |     t4 = m[t3]
+      t = t + t4                                |     t = t + t4
+  L20:                                          |     i = i + 1
+      i = i + 1                                 |     goto L19
+      goto L19                                  | L21:
+  L21:                                          |     return t
+      return t                                  | 
+
+  FUNCTION mixed
+  ORIGINAL  (28 lines)                          | OPTIMIZED  (28 lines)
+  ----------------------------------------------+----------------------------------------------
+      s1 = a + b                                |     s1 = a + b
+      s2 = b + c                                |     s2 = b + c
+      s3 = c + d                                |     s3 = c + d
+      s4 = d + e                                |     s4 = d + e
+      s5 = e + a                                |     s5 = e + a
+      t1 = s1 * s2                              |     t1 = s1 * s2
+      t2 = s3 * s4                              |     t2 = s3 * s4
+      t3 = t1 - t2                              |     t3 = t1 - t2
+      p = t3 + s5                               |     p = t3 + s5
+      t4 = s1 + s2                              |     t4 = s1 + s2
+      t5 = t4 + s3                              |     t5 = t4 + s3
+      t6 = t5 + s4                              |     t6 = t5 + s4
+      t7 = t6 + s5                              |     t7 = t6 + s5
+      t8 = (REAL) t7                            |     t8 = (REAL) t7
+      q = t8 / 2.0                              |     q = t8 / 2.0
+      t9 = (REAL) p                             |     t9 = (REAL) p
+      t10 = t9 + q                              |     t10 = t9 + q
+      t11 = a * b                               |     t11 = a * b
+      t12 = t11 * c                             |     t12 = t11 * c
+      t13 = (REAL) t12                          |     t13 = (REAL) t12
+      t14 = t10 - t13                           |     t14 = t10 - t13
+      t15 = d % 4                               |     t15 = d % 4
+      t16 = (REAL) t15                          |     t16 = (REAL) t15
+      t17 = t14 + t16                           |     t17 = t14 + t16
+      t18 = e / 2                               |     t18 = e / 2
+      t19 = (REAL) t18                          |     t19 = (REAL) t18
+      t20 = t17 - t19                           |     t20 = t17 - t19
+      return t20                                |     return t20
+
+  FUNCTION main
+  ORIGINAL  (49 lines)                          | OPTIMIZED  (44 lines)
+  ----------------------------------------------+----------------------------------------------
+      N = 3                                     |     N = 3
+      param &a                                  |     param &a
+      param 3                                   |     param 3
+      call fill, 2                              |     call fill, 2
+      param &b                                  |     param &b
+      param 7                                   |     param 7
+      call fill, 2                              |     call fill, 2
+      param &a                                  |     param &a
+      param &b                                  |     param &b
+      param &c                                  |     param &c
+      call multiply, 3                          |     call multiply, 3
+      param "A ="                               |     param "A ="
+      param &a                                  |     param &a
+      call printMatrix, 2                       |     call printMatrix, 2
+      param "B ="                               |     param "B ="
+      param &b                                  |     param &b
+      call printMatrix, 2                       |     call printMatrix, 2
+      param "A x B ="                           |     param "A x B ="
+      param &c                                  |     param &c
+      call printMatrix, 2                       |     call printMatrix, 2
+      print "trace(A x B) = "                   |     print "trace(A x B) = "
+      param &c                                  |     param &c
+      t1 = call trace, 1                        |     t1 = call trace, 1
+      print t1                                  |     print t1
+      println                                   |     println
+      print "mixed(1,2,3,4,5) = "               |     print "mixed(1,2,3,4,5) = "
+      param 1                                   |     param 1
+      param 2                                   |     param 2
+      param 3                                   |     param 3
+      param 4                                   |     param 4
+      param 5                                   |     param 5
+      t2 = call mixed, 5                        |     t2 = call mixed, 5
+      print t2                                  |     print t2
+      println                                   |     println
+      x = 7                                     |     print "mixed(x,y,x+y,x*y,x-y) = "
+      y = 3                                     |     param 7
+      print "mixed(x,y,x+y,x*y,x-y) = "         |     param 3
+      t3 = x + y                                |     param 10
+      t4 = x * y                                |     param 21
+      t5 = x - y                                |     param 4
+      param x                                   |     t6 = call mixed, 5
+      param y                                   |     print t6
+      param t3                                  |     println
+      param t4                                  |     return
+      param t5                                  | 
+      t6 = call mixed, 5                        | 
+      print t6                                  | 
+      println                                   | 
+      return                                    | 
+
+--- 6.7 Summary -------------------------------------------------------------
++-------------+------------+-----------+--------+---------------+--------------+
+| function    | TAC before | TAC after | saved  | blocks before | blocks after |
++-------------+------------+-----------+--------+---------------+--------------+
+| fill        | 13         | 13        | 0      | 5             | 4            |
+| multiply    | 28         | 27        | 1      | 12            | 10           |
+| printMatrix | 21         | 21        | 0      | 9             | 7            |
+| trace       | 11         | 11        | 0      | 5             | 4            |
+| mixed       | 28         | 28        | 0      | 1             | 1            |
+| main        | 49         | 44        | 5      | 1             | 1            |
+| TOTAL       | 150        | 144       | 6 (4%) |               |              |
++-------------+------------+-----------+--------+---------------+--------------+

@@ -1,0 +1,48 @@
+// calculator.on - interactive program using ASK (input) and SHOW (output)
+// run:   oblionc examples\calculator.on
+// or:    oblionc examples\calculator.on --input examples\calculator_input.txt
+OBLION Calculator {
+
+    FUNC REAL apply(REAL a, LETTER op, REAL b) {
+        CHOOSE (op) {
+            OPTION '+': GIVE a + b;
+            OPTION '-': GIVE a - b;
+            OPTION '*': GIVE a * b;
+            OPTION '/':
+                IF (b == 0.0) {
+                    SHOW("  cannot divide by zero, result set to 0");
+                    GIVE 0.0;
+                }
+                GIVE a / b;
+            OTHERWISE:
+                SHOW("  unknown operator '", op, "'");
+                GIVE 0.0;
+        }
+    }
+
+    MAIN {
+        TEXT name;
+        SHOW("What is your name?");
+        ASK(name);
+        SHOW("Hello, ", name, "! How many calculations?");
+        NUM n;
+        ASK(n);
+        REAL total = 0.0;
+        FOR (NUM i = 1; i <= n; i++) {
+            REAL a, b;
+            LETTER op;
+            SHOW("Calculation ", i, ": enter  number operator number");
+            ASK(a, op, b);
+            REAL r = apply(a, op, b);
+            SHOW("  ", a, " ", op, " ", b, " = ", r);
+            total += r;
+        }
+        SHOW("Sum of all results = ", total);
+        NUM marks[3];
+        SHOW("Enter 3 marks:");
+        FOR (NUM j = 0; j < 3; j++) ASK(marks[j]);
+        NUM best = marks[0];
+        FOR (NUM j = 1; j < 3; j++) IF (marks[j] > best) best = marks[j];
+        SHOW("Best mark = ", best);
+    }
+}

@@ -1,0 +1,58 @@
+// matrix.on - 2-D data stored in 1-D arrays, many live values (register pressure)
+OBLION Matrix {
+
+    NUM N = 3;
+
+    FUNC VOID fill(NUM m[], NUM seed) {
+        FOR (NUM i = 0; i < N * N; i++) m[i] = (seed * (i + 1) + i * i) % 10;
+    }
+
+    FUNC VOID multiply(NUM a[], NUM b[], NUM c[]) {
+        FOR (NUM i = 0; i < N; i++) {
+            FOR (NUM j = 0; j < N; j++) {
+                NUM sum = 0;
+                FOR (NUM k = 0; k < N; k++) {
+                    sum += a[i * N + k] * b[k * N + j];
+                }
+                c[i * N + j] = sum;
+            }
+        }
+    }
+
+    FUNC VOID printMatrix(TEXT title, NUM m[]) {
+        SHOW(title);
+        FOR (NUM i = 0; i < N; i++) {
+            TEXT row = "  ";
+            FOR (NUM j = 0; j < N; j++) row = row + m[i * N + j] + " ";
+            SHOW(row);
+        }
+    }
+
+    FUNC NUM trace(NUM m[]) {
+        NUM t = 0;
+        FOR (NUM i = 0; i < N; i++) t += m[i * N + i];
+        GIVE t;
+    }
+
+    FUNC REAL mixed(NUM a, NUM b, NUM c, NUM d, NUM e) {
+        // many simultaneously live values to force spilling with few registers
+        NUM s1 = a + b, s2 = b + c, s3 = c + d, s4 = d + e, s5 = e + a;
+        NUM p = s1 * s2 - s3 * s4 + s5;
+        REAL q = (s1 + s2 + s3 + s4 + s5) / 2.0;
+        GIVE p + q - a * b * c + d % 4 - e / 2;
+    }
+
+    MAIN {
+        NUM a[9], b[9], c[9];
+        fill(a, 3);
+        fill(b, 7);
+        multiply(a, b, c);
+        printMatrix("A =", a);
+        printMatrix("B =", b);
+        printMatrix("A x B =", c);
+        SHOW("trace(A x B) = ", trace(c));
+        SHOW("mixed(1,2,3,4,5) = ", mixed(1, 2, 3, 4, 5));
+        NUM x = 7, y = 3;
+        SHOW("mixed(x,y,x+y,x*y,x-y) = ", mixed(x, y, x + y, x * y, x - y));
+    }
+}

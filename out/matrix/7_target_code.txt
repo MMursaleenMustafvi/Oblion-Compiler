@@ -1,0 +1,540 @@
+==============================================================================
+  PHASE 7 : TARGET CODE GENERATION  (ORVM)
+==============================================================================
+
+--- 7.1 Target machine and instruction set ----------------------------------
+  ORVM is a load/store register machine: 8 general registers R0..R7 (R0 also carries return values),
+  a global data area, a run-time stack of activation records (one per call), and an argument stack.
+  Memory operands name a variable; the simulator resolves them to (global | frame) + offset from the
+  symbol table.  Cost model: cost = cycles of the operation (1; MUL 3; DIV/MOD 5; CALL/CAT 3)
+  + 1 for every memory, immediate or label operand (an extra instruction word).
+
++--------------------------------------+-----------------------------------------+------------+
+| instruction                          | meaning                                 | cost       |
++--------------------------------------+-----------------------------------------+------------+
+| LD   Rd, x                           | Rd = memory[x]                          | 2          |
+| LDI  Rd, #c                          | Rd = constant c                         | 2          |
+| LDX  Rd, a(Ri)                       | Rd = memory[a + Ri]   (array element)   | 2          |
+| ST   x, Rs                           | memory[x] = Rs                          | 2          |
+| STX  a(Ri), Rs                       | memory[a + Ri] = Rs                     | 2          |
+| MOV  Rd, Rs                          | Rd = Rs                                 | 1          |
+| ADD/SUB  Rd, Rs, Rt|#c               | integer + / -                           | 1 (+1 imm) |
+| MUL  Rd, Rs, Rt|#c                   | integer *                               | 3 (+1 imm) |
+| DIV/MOD  Rd, Rs, Rt|#c               | integer / and %                         | 5 (+1 imm) |
+| FADD/FSUB/FMUL/FDIV                  | REAL arithmetic                         | 1/1/3/5    |
+| NEG/FNEG Rd, Rs                      | negation                                | 1          |
+| CAT  Rd, Rs, Rt|#s                   | TEXT concatenation                      | 3          |
+| NOT  Rd, Rs                          | logical NOT                             | 1          |
+| SLT/SLE/SGT/SGE/SEQ/SNE Rd,Rs,Rt     | Rd = (Rs rel Rt) as FLAG                | 1          |
+| CVT  Rd, Rs, T                       | type conversion to T                    | 1          |
+| SHL  Rd, Rs, #k                      | Rd = Rs << k  (peephole)                | 2          |
+| INC/DEC Rd                           | Rd = Rd +/- 1  (peephole)               | 1          |
+| JMP  L                               | unconditional jump                      | 2          |
+| BLT/BLE/BGT/BGE/BEQ/BNE Rs, Rt|#c, L | compare and branch                      | 2 (+1 imm) |
+| BZ/BNZ Rs, L                         | branch if FALSE / TRUE                  | 2          |
+| PUSH Rs|#c                           | push argument                           | 1 (+1 imm) |
+| PUSHA a                              | push address of array a (by reference)  | 2          |
+| CALL f                               | call function f (new activation record) | 4          |
+| RET  [Rs]                            | return (value copied to R0)             | 1          |
+| IN   Rd, T                           | read a value of type T                  | 1          |
+| OUT  Rs|#c                           | print value                             | 1 (+1 imm) |
+| OUTLN                                | print newline                           | 1          |
+| HALT                                 | stop the machine                        | 1          |
++--------------------------------------+-----------------------------------------+------------+
+
+--- 7.2 Instruction selection (TAC pattern -> ORVM instructions) ------------
+  x = c                          ->  LDI Rx, #c
+  x = y * z  (NUM)               ->  MUL Rx, Ry, Rz
+  if x >= y goto L               ->  BGE Rx, Ry|#c, L  (fused compare+branch)
+  x = y * c  (NUM)               ->  MUL Rx, Ry, #c
+  x = y + c  (NUM)               ->  ADD Rx, Ry, #c
+  x = y + z  (NUM)               ->  ADD Rx, Ry, Rz
+  x = y % c  (NUM)               ->  MOD Rx, Ry, #c
+  a[i] = y                       ->  STX a(Ri), Ry
+  x = y                          ->  (no code: x now shares y's register)
+  goto L                         ->  JMP L
+  return x                       ->  RET Rx
+  x = a[i]                       ->  LDX Rx, a(Ri)
+  print x                        ->  OUT Rx
+  x = (TEXT) y                   ->  CVT Rx, Ry, TEXT
+  x = y concat z  (TEXT)         ->  CAT Rx, Ry, Rz
+  x = y concat c  (TEXT)         ->  CAT Rx, Ry, #c
+  x = y - z  (NUM)               ->  SUB Rx, Ry, Rz
+  x = (REAL) y                   ->  CVT Rx, Ry, REAL
+  x = y / c  (REAL)              ->  FDIV Rx, Ry, #c
+  x = y + z  (REAL)              ->  FADD Rx, Ry, Rz
+  x = y - z  (REAL)              ->  FSUB Rx, Ry, Rz
+  x = y / c  (NUM)               ->  DIV Rx, Ry, #c
+  param &a                       ->  PUSHA a
+  param c                        ->  PUSH #c
+  x = call f, n                  ->  CALL f   (result in R0)
+  print c                        ->  OUT #c
+  Choices made by the selector: immediate operands instead of loading constants, fused compare-and-
+  branch instead of compare + jump, typed opcodes (ADD vs FADD vs CAT) chosen from the TAC type,
+  direct addressing a+c for constant indices, indexed addressing a(Ri) otherwise.
+
+--- 7.3 Register allocation and assignment ----------------------------------
+  Algorithm (per basic block): register descriptors (what each register holds) and address
+  descriptors (where each name's current value is).  getReg(y) reuses a register already holding y,
+  else takes an empty register, else evicts the register whose values need the fewest stores
+  (values that are dead or already in memory need none).  The result of x = y op z goes into y's
+  register when y dies there.  At block ends and before calls, live values that exist only in a
+  register are stored (spilled); calls use a caller-saved convention.
+
+  Temporaries assigned to registers:
++-----------------+-----------+
+| temporary       | registers |
++-----------------+-----------+
+| fill: t1        | R2        |
+| fill: t2        | R1        |
+| fill: t4        | R4        |
+| fill: t5        | R0        |
+| fill: t6        | R4        |
+| fill: t7        | R4        |
+| fill: t8        | R2        |
+| main: t1        | R0        |
+| main: t2        | R0        |
+| main: t6        | R0        |
+| mixed: t1       | R1        |
+| mixed: t10      | R1        |
+| mixed: t11      | R0        |
+| mixed: t12      | R0        |
+| mixed: t13      | R0        |
+| mixed: t14      | R1        |
+| mixed: t15      | R0        |
+| mixed: t16      | R0        |
+| mixed: t17      | R1        |
+| mixed: t18      | R7        |
+| mixed: t19      | R7        |
+| mixed: t2       | R5        |
+| mixed: t20      | R1        |
+| mixed: t3       | R1        |
+| mixed: t4       | R2        |
+| mixed: t5       | R2        |
+| mixed: t6       | R2        |
+| mixed: t7       | R2        |
+| mixed: t8       | R2        |
+| mixed: t9       | R1        |
+| multiply: t1    | R3        |
+| multiply: t11   | R2        |
+| multiply: t12   | R2        |
+| multiply: t2    | R2        |
+| multiply: t3    | R2        |
+| multiply: t4    | R2        |
+| multiply: t5    | R4        |
+| multiply: t6    | R4        |
+| multiply: t7    | R4        |
+| multiply: t8    | R4        |
+| multiply: t9    | R2        |
+| printMatrix: t1 | R4        |
+| printMatrix: t2 | R2        |
+| printMatrix: t3 | R2        |
+| printMatrix: t4 | R2        |
+| printMatrix: t5 | R2        |
+| printMatrix: t6 | R3        |
+| trace: t1       | R2        |
+| trace: t2       | R2        |
+| trace: t3       | R2        |
+| trace: t4       | R2        |
++-----------------+-----------+
+  Spills because registers ran out: 0
+
+--- 7.4 Machine-dependent (peephole) optimisation ---------------------------
+  [fill] strength reduction: MUL   R1, R0, #4  ->  SHL by 2
+  [multiply] strength reduction: MUL   R2, R2, #4  ->  SHL by 2
+  [multiply] strength reduction: MUL   R4, R4, #4  ->  SHL by 2
+  [multiply] machine idiom: ADD   R1, R1, #1  ->  INC R1
+  [multiply] strength reduction: MUL   R2, R2, #4  ->  SHL by 2
+  [multiply] machine idiom: ADD   R1, R1, #1  ->  INC R1
+  [multiply] machine idiom: ADD   R0, R0, #1  ->  INC R0
+  [printMatrix] strength reduction: MUL   R2, R2, #4  ->  SHL by 2
+  [printMatrix] machine idiom: ADD   R1, R1, #1  ->  INC R1
+  [printMatrix] machine idiom: ADD   R1, R1, #1  ->  INC R1
+  [trace] strength reduction: MUL   R2, R2, #4  ->  SHL by 2
+  [trace] machine idiom: ADD   R0, R0, #1  ->  INC R0
+  Rules: redundant load/store elimination, jump-to-next removal, jump chaining, unreachable code,
+  algebraic identities (ADD #0, MUL #1), strength reduction (MUL #2^k -> SHL), machine idioms
+  (ADD R,R,#1 -> INC R), useless moves.
+
+--- 7.5 Generated target code (also written to program.asm) -----------------
+; ORVM assembly   registers: R0..R7   (R0 = return value)
+; global data area: 4 bytes
+;   N            offset    0  NUM
+
+; ---- function fill   frame 48 bytes, 20 instructions, cost 45
+fill:
+        LDI   R0, #0                    ; i = 0
+        LD    R1, N                     ; t1 = N * N
+        MUL   R2, R1, R1
+        ST    i, R0
+        ST    t1, R2
+L1:
+        LD    R0, i                     ; if i >= t1 goto L3
+        LD    R1, t1
+        BGE   R0, R1, L3
+        LD    R0, i                     ; t2 = i * 4
+        SHL   R1, R0, #2
+        ADD   R2, R0, #1                ; t8 = i + 1
+        LD    R3, seed                  ; t4 = seed * t8
+        MUL   R4, R3, R2
+        MUL   R0, R0, R0                ; t5 = i * i
+        ADD   R4, R4, R0                ; t6 = t4 + t5
+        MOD   R4, R4, #10               ; t7 = t6 % 10
+        STX   m(R1), R4                 ; m[t2] = t7
+        ST    i, R2                     ; goto L1
+        JMP   L1
+L3:
+        RET                             ; return
+
+; ---- function multiply   frame 88 bytes, 53 instructions, cost 101
+multiply:
+        LDI   R0, #0                    ; i = 0
+        ST    i, R0
+L4:
+        LD    R0, i                     ; if i >= N goto L6
+        LD    R1, N
+        BGE   R0, R1, L6
+        LDI   R0, #0                    ; j = 0
+        LD    R1, i                     ; t1 = i * N
+        LD    R2, N
+        MUL   R3, R1, R2
+        ST    j, R0
+        ST    t1, R3
+L7:
+        LD    R0, j                     ; if j >= N goto L9
+        LD    R1, N
+        BGE   R0, R1, L9
+        LDI   R0, #0                    ; sum = 0
+        LDI   R1, #0                    ; k = 0
+        ST    k, R1
+        ST    sum, R0
+L10:
+        LD    R0, k                     ; if k >= N goto L12
+        LD    R1, N
+        BGE   R0, R1, L12
+        LD    R0, t1                    ; t2 = t1 + k
+        LD    R1, k
+        ADD   R2, R0, R1
+        SHL   R2, R2, #2                ; t3 = t2 * 4
+        LDX   R2, a(R2)                 ; t4 = a[t3]
+        LD    R3, N                     ; t5 = k * N
+        MUL   R4, R1, R3
+        LD    R5, j                     ; t6 = t5 + j
+        ADD   R4, R4, R5
+        SHL   R4, R4, #2                ; t7 = t6 * 4
+        LDX   R4, b(R4)                 ; t8 = b[t7]
+        MUL   R2, R2, R4                ; t9 = t4 * t8
+        LD    R6, sum                   ; sum = sum + t9
+        ADD   R6, R6, R2
+        INC   R1                        ; k = k + 1
+        ST    k, R1                     ; goto L10
+        ST    sum, R6
+        JMP   L10
+L12:
+        LD    R0, t1                    ; t11 = t1 + j
+        LD    R1, j
+        ADD   R2, R0, R1
+        SHL   R2, R2, #2                ; t12 = t11 * 4
+        LD    R3, sum                   ; c[t12] = sum
+        STX   c(R2), R3
+        INC   R1                        ; j = j + 1
+        ST    j, R1                     ; goto L7
+        JMP   L7
+L9:
+        LD    R0, i                     ; i = i + 1
+        INC   R0
+        ST    i, R0                     ; goto L4
+        JMP   L4
+L6:
+        RET                             ; return
+
+; ---- function printMatrix   frame 64 bytes, 40 instructions, cost 75
+printMatrix:
+        LD    R0, title                 ; print title
+        OUT   R0
+        OUTLN                           ; println
+        LDI   R1, #0                    ; i = 0
+        ST    i, R1
+L13:
+        LD    R0, i                     ; if i >= N goto L15
+        LD    R1, N
+        BGE   R0, R1, L15
+        LDI   R0, #"  "                 ; row = "  "
+        LDI   R1, #0                    ; j = 0
+        LD    R2, i                     ; t1 = i * N
+        LD    R3, N
+        MUL   R4, R2, R3
+        ST    j, R1
+        ST    row, R0
+        ST    t1, R4
+L16:
+        LD    R0, j                     ; if j >= N goto L18
+        LD    R1, N
+        BGE   R0, R1, L18
+        LD    R0, t1                    ; t2 = t1 + j
+        LD    R1, j
+        ADD   R2, R0, R1
+        SHL   R2, R2, #2                ; t3 = t2 * 4
+        LDX   R2, m(R2)                 ; t4 = m[t3]
+        CVT   R2, R2, TEXT              ; t5 = (TEXT) t4
+        LD    R3, row                   ; t6 = concat row, t5
+        CAT   R3, R3, R2
+        CAT   R3, R3, #" "              ; row = concat t6, " "
+        INC   R1                        ; j = j + 1
+        ST    j, R1                     ; goto L16
+        ST    row, R3
+        JMP   L16
+L18:
+        LD    R0, row                   ; print row
+        OUT   R0
+        OUTLN                           ; println
+        LD    R1, i                     ; i = i + 1
+        INC   R1
+        ST    i, R1                     ; goto L13
+        JMP   L13
+L15:
+        RET                             ; return
+
+; ---- function trace   frame 32 bytes, 21 instructions, cost 39
+trace:
+        LDI   R0, #0                    ; t = 0
+        LDI   R1, #0                    ; i = 0
+        ST    i, R1
+        ST    t, R0
+L19:
+        LD    R0, i                     ; if i >= N goto L21
+        LD    R1, N
+        BGE   R0, R1, L21
+        LD    R0, i                     ; t1 = i * N
+        LD    R1, N
+        MUL   R2, R0, R1
+        ADD   R2, R2, R0                ; t2 = t1 + i
+        SHL   R2, R2, #2                ; t3 = t2 * 4
+        LDX   R2, m(R2)                 ; t4 = m[t3]
+        LD    R3, t                     ; t = t + t4
+        ADD   R3, R3, R2
+        INC   R0                        ; i = i + 1
+        ST    i, R0                     ; goto L19
+        ST    t, R3
+        JMP   L19
+L21:
+        LD    R0, t                     ; return t
+        RET   R0
+
+; ---- function mixed   frame 168 bytes, 38 instructions, cost 71
+mixed:
+        LD    R0, a                     ; s1 = a + b
+        LD    R1, b
+        ADD   R2, R0, R1
+        LD    R3, c                     ; s2 = b + c
+        ADD   R4, R1, R3
+        LD    R5, d                     ; s3 = c + d
+        ADD   R6, R3, R5
+        LD    R7, e                     ; s4 = d + e
+        ADD   R0, R5, R7
+        LD    R1, a                     ; s5 = e + a
+        ADD   R3, R7, R1
+        MUL   R1, R2, R4                ; t1 = s1 * s2
+        MUL   R5, R6, R0                ; t2 = s3 * s4
+        SUB   R1, R1, R5                ; t3 = t1 - t2
+        ADD   R1, R1, R3                ; p = t3 + s5
+        ADD   R2, R2, R4                ; t4 = s1 + s2
+        ADD   R2, R2, R6                ; t5 = t4 + s3
+        ADD   R2, R2, R0                ; t6 = t5 + s4
+        ADD   R2, R2, R3                ; t7 = t6 + s5
+        CVT   R2, R2, REAL              ; t8 = (REAL) t7
+        FDIV  R2, R2, #2.0              ; q = t8 / 2.0
+        CVT   R1, R1, REAL              ; t9 = (REAL) p
+        FADD  R1, R1, R2                ; t10 = t9 + q
+        LD    R0, a                     ; t11 = a * b
+        LD    R2, b
+        MUL   R0, R0, R2
+        LD    R2, c                     ; t12 = t11 * c
+        MUL   R0, R0, R2
+        CVT   R0, R0, REAL              ; t13 = (REAL) t12
+        FSUB  R1, R1, R0                ; t14 = t10 - t13
+        LD    R0, d                     ; t15 = d % 4
+        MOD   R0, R0, #4
+        CVT   R0, R0, REAL              ; t16 = (REAL) t15
+        FADD  R1, R1, R0                ; t17 = t14 + t16
+        DIV   R7, R7, #2                ; t18 = e / 2
+        CVT   R7, R7, REAL              ; t19 = (REAL) t18
+        FSUB  R1, R1, R7                ; t20 = t17 - t19
+        RET   R1                        ; return t20
+
+; ---- function main   frame 148 bytes, 45 instructions, cost 101
+main:
+        LDI   R0, #3                    ; N = 3
+        PUSHA a                         ; param &a
+        PUSH  #3                        ; param 3
+        ST    N, R0                     ; call fill, 2
+        CALL  fill
+        PUSHA b                         ; param &b
+        PUSH  #7                        ; param 7
+        CALL  fill                      ; call fill, 2
+        PUSHA a                         ; param &a
+        PUSHA b                         ; param &b
+        PUSHA c                         ; param &c
+        CALL  multiply                  ; call multiply, 3
+        PUSH  #"A ="                    ; param "A ="
+        PUSHA a                         ; param &a
+        CALL  printMatrix               ; call printMatrix, 2
+        PUSH  #"B ="                    ; param "B ="
+        PUSHA b                         ; param &b
+        CALL  printMatrix               ; call printMatrix, 2
+        PUSH  #"A x B ="                ; param "A x B ="
+        PUSHA c                         ; param &c
+        CALL  printMatrix               ; call printMatrix, 2
+        OUT   #"trace(A x B) = "        ; print "trace(A x B) = "
+        PUSHA c                         ; param &c
+        CALL  trace                     ; t1 = call trace, 1
+        OUT   R0                        ; print t1
+        OUTLN                           ; println
+        OUT   #"mixed(1,2,3,4,5) = "    ; print "mixed(1,2,3,4,5) = "
+        PUSH  #1                        ; param 1
+        PUSH  #2                        ; param 2
+        PUSH  #3                        ; param 3
+        PUSH  #4                        ; param 4
+        PUSH  #5                        ; param 5
+        CALL  mixed                     ; t2 = call mixed, 5
+        OUT   R0                        ; print t2
+        OUTLN                           ; println
+        OUT   #"mixed(x,y,x+y,x*y,x-y) = "; print "mixed(x,y,x+y,x*y,x-y) = "
+        PUSH  #7                        ; param 7
+        PUSH  #3                        ; param 3
+        PUSH  #10                       ; param 10
+        PUSH  #21                       ; param 21
+        PUSH  #4                        ; param 4
+        CALL  mixed                     ; t6 = call mixed, 5
+        OUT   R0                        ; print t6
+        OUTLN                           ; println
+        HALT                            ; return
+
+--- 7.6 Cost comparison -----------------------------------------------------
++----------------------+--------------+-------------+-----------------+----------------+
+| version              | instructions | static cost | executed instr. | dynamic cycles |
++----------------------+--------------+-------------+-----------------+----------------+
+| from unoptimized TAC | 223          | 457         | 2057            | 4461           |
+| from optimized TAC   | 217          | 450         |                 |                |
+| + peephole (final)   | 217          | 432         | see run         | see run        |
++----------------------+--------------+-------------+-----------------+----------------+
+
+--- 7.7 DAG-based code generation -------------------------------------------
+  For a basic block the DAG is built, interior nodes are ordered with the node-listing heuristic
+  (a node is listed only after all its parents, then its leftmost child is followed), and code is
+  emitted in the reverse order.  Each shared node is evaluated once; Ershov numbers give the minimum
+  number of registers needed for each sub-tree.
+
+  Function mixed, basic block B0:
+      s1 = a + b
+      s2 = b + c
+      s3 = c + d
+      s4 = d + e
+      s5 = e + a
+      t1 = s1 * s2
+      t2 = s3 * s4
+      t3 = t1 - t2
+      p = t3 + s5
+      t4 = s1 + s2
+      t5 = t4 + s3
+      t6 = t5 + s4
+      t7 = t6 + s5
+      t8 = (REAL) t7
+      q = t8 / 2.0
+      t9 = (REAL) p
+      t10 = t9 + q
+      t11 = a * b
+      t12 = t11 * c
+      t13 = (REAL) t12
+      t14 = t10 - t13
+      t15 = d % 4
+      t16 = (REAL) t15
+      t17 = t14 + t16
+      t18 = e / 2
+      t19 = (REAL) t18
+      t20 = t17 - t19
+      return t20
+
+  DAG of the block:
+      n0:   leaf a0                 
+      n1:   leaf b0                 
+      n2:   [+] n0, n1               labels: s1
+      n3:   leaf c0                 
+      n4:   [+] n1, n3               labels: s2
+      n5:   leaf d0                 
+      n6:   [+] n3, n5               labels: s3
+      n7:   leaf e0                 
+      n8:   [+] n5, n7               labels: s4
+      n9:   [+] n0, n7               labels: s5
+      n10:  [*] n2, n4               labels: t1
+      n11:  [*] n6, n8               labels: t2
+      n12:  [-] n10, n11             labels: t3
+      n13:  [+] n9, n12              labels: p
+      n14:  [+] n2, n4               labels: t4
+      n15:  [+] n6, n14              labels: t5
+      n16:  [+] n8, n15              labels: t6
+      n17:  [+] n9, n16              labels: t7
+      n18:  [(REAL)] n17             labels: t8
+      n19:  const 2.0               
+      n20:  [/] n18, n19             labels: q
+      n21:  [(REAL)] n13             labels: t9
+      n22:  [+] n20, n21             labels: t10
+      n23:  [*] n0, n1               labels: t11
+      n24:  [*] n3, n23              labels: t12
+      n25:  [(REAL)] n24             labels: t13
+      n26:  [-] n22, n25             labels: t14
+      n27:  const 4                 
+      n28:  [%] n5, n27              labels: t15
+      n29:  [(REAL)] n28             labels: t16
+      n30:  [+] n26, n29             labels: t17
+      n31:  const 2                 
+      n32:  [/] n7, n31              labels: t18
+      n33:  [(REAL)] n32             labels: t19
+      n34:  [-] n30, n33             labels: t20
+      n35:  [return] n34            
+
+  Node-listing evaluation order (reverse of listing): n4, n8, n6, n11, n2, n10, n12, n14, n15, n16, n9, n13, n21, n23, n24, n25, n28, n29, n32, n33, n17, n18, n20, n22, n26, n30, n34
+  Ershov numbers (min registers per node): n4=2, n8=2, n6=2, n11=3, n2=2, n10=3, n12=4, n14=3, n15=3, n16=3, n9=2, n13=4, n21=4, n23=2, n24=2, n25=2, n28=2, n29=2, n32=2, n33=2, n17=3, n18=3, n20=3, n22=4, n26=4, n30=4, n34=4
+
+  Code generated from the DAG (each shared node is computed once):
+      LD    R0, b
+      LD    R1, c
+      ADD   R2, R0, R1
+      ST    s2, R2
+      LD    R3, d
+      LD    R4, e
+      ADD   R5, R3, R4
+      ST    s4, R5
+      ADD   R6, R1, R3
+      ST    s3, R6
+      MUL   R7, R6, R5
+      LD    R0, a
+      ADD   R0, R0, R0
+      ST    s1, R0
+      MUL   R0, R0, R2
+      SUB   R0, R0, R7
+      ADD   R0, R0, R2
+      ADD   R0, R6, R0
+      ADD   R0, R5, R0
+      ADD   R2, R0, R4
+      ST    s5, R2
+      ADD   R0, R2, R0
+      ST    p, R0
+      CVT   R0, R0, REAL
+      MUL   R0, R0, R0
+      MUL   R0, R1, R0
+      CVT   R0, R0, REAL
+      MOD   R1, R3, #4
+      CVT   R1, R1, REAL
+      DIV   R3, R4, #2
+      CVT   R3, R3, REAL
+      ADD   R0, R2, R0
+      CVT   R0, R0, REAL
+      FDIV  R0, R0, #2.0
+      ST    q, R0
+      FADD  R0, R0, R0
+      FSUB  R0, R0, R0
+      FADD  R0, R0, R1
+      FSUB  R0, R0, R3
+
+  27 operator instruction(s) in the TAC block -> 27 DAG node(s) evaluated; generated 39 instructions, cost 74.

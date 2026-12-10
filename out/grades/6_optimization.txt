@@ -1,0 +1,240 @@
+==============================================================================
+  PHASE 6 : CODE OPTIMIZATION
+==============================================================================
+
+--- 6.1 Basic blocks and control-flow graph of the ORIGINAL code ------------
+  Leaders: (1) the first instruction, (2) every jump target (label), (3) every instruction after a jump
+  or return.  A block runs from a leader up to (not including) the next leader.
+
+  Function grade: 8 basic blocks
+  B0   (quads 0..0)   pred: {}   succ: {B3,B1}
+          if m < 85 goto L1
+  B1   (quads 1..1)   pred: {B0}   succ: {}
+          return "A"
+  B2   (quads 2..2)   pred: {}   succ: {B7}
+          goto L2
+  B3   (quads 3..4)   pred: {B0}   succ: {B6,B4}
+        L1:
+          if m < 70 goto L3
+  B4   (quads 5..5)   pred: {B3}   succ: {}
+          return "B"
+  B5   (quads 6..6)   pred: {}   succ: {B7}
+          goto L4
+  B6   (quads 7..8)   pred: {B3}   succ: {}
+        L3:
+          return "C"
+  B7   (quads 9..11)   pred: {B2,B5}   succ: {}
+        L4:
+        L2:
+          return
+
+  Function main: 5 basic blocks
+  B0   (quads 0..3)   pred: {}   succ: {B1}
+          marks[0] = 91
+          marks[4] = 74
+          marks[8] = 60
+          i = 0
+  B1   (quads 4..5)   pred: {B0,B3}   succ: {B4,B2}
+        L5:
+          if i >= 3 goto L7
+  B2   (quads 6..19)   pred: {B1}   succ: {B3}
+          print "student "
+          t1 = i + 1
+          print t1
+          print ": "
+          t2 = i * 4
+          t3 = marks[t2]
+          print t3
+          print " -> "
+          t4 = i * 4
+          t5 = marks[t4]
+          param t5
+          t6 = call grade, 1
+          print t6
+          println
+  B3   (quads 20..22)   pred: {B2}   succ: {B1}
+        L6:
+          i = i + 1
+          goto L5
+  B4   (quads 23..24)   pred: {B1}   succ: {}
+        L7:
+          return
+
+
+--- 6.2 DAG representation of the basic blocks (original code) --------------
+  main / B2:
+      n0:   const "student "        
+      n1:   [print] n0              
+      n2:   leaf i0                 
+      n3:   const 1                 
+      n4:   [+] n2, n3               labels: t1
+      n5:   [print] n4              
+      n6:   const ": "              
+      n7:   [print] n6              
+      n8:   const 4                 
+      n9:   [*] n2, n8               labels: t2, t4
+      n10:  leaf marks0             
+      n11:  [=[]] n10, n9            labels: t3, t5
+      n12:  [print] n11             
+      n13:  const " -> "            
+      n14:  [print] n13             
+      n15:  [param] n11             
+      n16:  [call grade]             labels: t6
+      n17:  [print] n16             
+
+  (leaf x0 = initial value of x on entry to the block; 'labels' = names holding the node's value at
+   the end of the block.  A node with several labels, or reached twice, is a common subexpression.)
+
+--- 6.3 Loops (dominators and back edges) -----------------------------------
+  [main] natural loop: header B1, blocks {B1, B2}, back edge B2 -> B1
+
+--- 6.4 Optimisations applied (each change shown as  before  =>  after) -----
+
+  [1] Constant folding & algebraic simplification   (0 changes)
+  Operations whose operands are constants are evaluated at compile time (4 * 8 => 32), identities such as
+  x+0, x*1, x*0, x-x are simplified, and conditional jumps on constant conditions become 'goto' or vanish.
+      (no opportunity in this program)
+
+  [2] Constant propagation (global)   (0 changes)
+  Iterative forward data-flow analysis over the CFG with the lattice UNDEF > CONST c > NAC.  Uses of a
+  variable whose value is the same constant on every path are replaced by that constant (enables folding).
+      (no opportunity in this program)
+
+  [3] Copy propagation (global)   (2 changes)
+  Available-copies analysis: after 'x = y', later uses of x are replaced by y while neither x nor y is
+  redefined on any path; the copy then often becomes dead.
+      [main] line 10: print t1                       =>  print t7
+      [main] line 10: param t5                       =>  param t3
+
+  [4] Common subexpression elimination (local, DAG-based)   (2 changes)
+  Each basic block is turned into a DAG (value numbering).  If an expression node already exists and its
+  value is still held by some name, the recomputation is replaced by a copy from that name.
+      [main] line 10: t4 = i * 4                     =>  t4 = t2
+      [main] line 10: t5 = marks[t4]                 =>  t5 = t3
+
+  [5] Common subexpression elimination (global, available expressions)   (1 change)
+  Available-expressions analysis across blocks: an expression computed on every path to a point (and not
+  killed) is saved in a new temporary at each computation and reused instead of recomputed.
+      [main] line 9: i = i + 1                      =>  i = t7   (value saved in t7 at: t1 = i + 1)
+
+  [6] Dead-code elimination (liveness)   (3 changes)
+  Backward live-variable analysis; an assignment whose target is never used afterwards (and has no side
+  effect) is deleted.  Repeated until nothing changes.
+      [main] line 10: t4 = t2                        =>  (removed: 't4' is never used afterwards)
+      [main] line 10: t5 = t3                        =>  (removed: 't5' is never used afterwards)
+      [main] line 10: t1 = t7                        =>  (removed: 't1' is never used afterwards)
+
+  [7] Unreachable code & jump optimization   (3 changes)
+  Blocks not reachable from the entry are removed; jumps to jumps are threaded; 'if c goto L1; goto L2; L1:'
+  becomes 'ifNot c goto L2'; jumps to the next instruction and unused labels are deleted.
+      [grade] line 3: goto L2                        =>  (removed: unreachable code)
+      [grade] line 4: goto L4                        =>  (removed: unreachable code)
+      [grade] line 5: return                         =>  (removed: unreachable code)
+
+  [8] Loop-invariant code motion   (0 changes)
+  Natural loops are found from back edges (n -> h where h dominates n).  Computations whose operands do not
+  change inside the loop are moved to a new preheader block, so they run once instead of every iteration.
+      (no opportunity in this program)
+
+  [9] Strength reduction of induction variables   (0 changes)
+  For a basic induction variable i (i = i +/- c only) a derived value t = i * k is replaced by a new
+  variable s initialised to i*k in the preheader and increased by c*k next to every update of i:
+  an expensive multiplication per iteration becomes an addition.
+      (no opportunity in this program)
+
+  [10] Machine-dependent optimisation: peephole optimisation of the target code (Phase 7).
+  Global optimisation = the data-flow based passes above (constant/copy propagation, global CSE,
+  liveness-based dead-code elimination, loop optimisation), iterated 5 rounds to a fixed point.
+
+--- 6.5 Optimized three-address code ----------------------------------------
+FUNCTION grade(m)   returns TEXT
+     1:   if m < 85 goto L1
+     2:   return "A"
+  L1:
+     3:   if m < 70 goto L3
+     4:   return "B"
+  L3:
+     5:   return "C"
+END grade
+
+FUNCTION main()   returns VOID
+     1:   marks[0] = 91
+     2:   marks[4] = 74
+     3:   marks[8] = 60
+     4:   i = 0
+  L5:
+     5:   if i >= 3 goto L7
+     6:   print "student "
+     7:   t7 = i + 1
+     8:   print t7
+     9:   print ": "
+    10:   t2 = i * 4
+    11:   t3 = marks[t2]
+    12:   print t3
+    13:   print " -> "
+    14:   param t3
+    15:   t6 = call grade, 1
+    16:   print t6
+    17:   println
+    18:   i = t7
+    19:   goto L5
+  L7:
+    20:   return
+END main
+
+
+--- 6.6 Original vs optimized, side by side ---------------------------------
+
+  FUNCTION grade
+  ORIGINAL  (12 lines)                          | OPTIMIZED  (7 lines)
+  ----------------------------------------------+----------------------------------------------
+      if m < 85 goto L1                         |     if m < 85 goto L1
+      return "A"                                |     return "A"
+      goto L2                                   | L1:
+  L1:                                           |     if m < 70 goto L3
+      if m < 70 goto L3                         |     return "B"
+      return "B"                                | L3:
+      goto L4                                   |     return "C"
+  L3:                                           | 
+      return "C"                                | 
+  L4:                                           | 
+  L2:                                           | 
+      return                                    | 
+
+  FUNCTION main
+  ORIGINAL  (25 lines)                          | OPTIMIZED  (22 lines)
+  ----------------------------------------------+----------------------------------------------
+      marks[0] = 91                             |     marks[0] = 91
+      marks[4] = 74                             |     marks[4] = 74
+      marks[8] = 60                             |     marks[8] = 60
+      i = 0                                     |     i = 0
+  L5:                                           | L5:
+      if i >= 3 goto L7                         |     if i >= 3 goto L7
+      print "student "                          |     print "student "
+      t1 = i + 1                                |     t7 = i + 1
+      print t1                                  |     print t7
+      print ": "                                |     print ": "
+      t2 = i * 4                                |     t2 = i * 4
+      t3 = marks[t2]                            |     t3 = marks[t2]
+      print t3                                  |     print t3
+      print " -> "                              |     print " -> "
+      t4 = i * 4                                |     param t3
+      t5 = marks[t4]                            |     t6 = call grade, 1
+      param t5                                  |     print t6
+      t6 = call grade, 1                        |     println
+      print t6                                  |     i = t7
+      println                                   |     goto L5
+  L6:                                           | L7:
+      i = i + 1                                 |     return
+      goto L5                                   | 
+  L7:                                           | 
+      return                                    | 
+
+--- 6.7 Summary -------------------------------------------------------------
++----------+------------+-----------+---------+---------------+--------------+
+| function | TAC before | TAC after | saved   | blocks before | blocks after |
++----------+------------+-----------+---------+---------------+--------------+
+| grade    | 8          | 5         | 3       | 8             | 5            |
+| main     | 22         | 20        | 2       | 5             | 4            |
+| TOTAL    | 30         | 25        | 5 (16%) |               |              |
++----------+------------+-----------+---------+---------------+--------------+

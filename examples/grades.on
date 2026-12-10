@@ -1,0 +1,12 @@
+OBLION Grades {
+    FUNC TEXT grade(NUM m) {
+        IF (m >= 85) GIVE "A";
+        ELSE IF (m >= 70) GIVE "B";
+        ELSE GIVE "C";
+    }
+    MAIN {
+        NUM marks[3] = {91, 74, 60};
+        FOR (NUM i = 0; i < 3; i++)
+            SHOW("student ", i + 1, ": ", marks[i], " -> ", grade(marks[i]));
+    }
+}

@@ -1,0 +1,757 @@
+==============================================================================
+  PHASE 5 : INTERMEDIATE CODE GENERATION  (three-address code)
+==============================================================================
+  Instruction forms:  x = y op z | x = op y | x = y | x = a[i] | a[i] = y | goto L | if x relop y goto L |
+  if x goto L | ifFalse x goto L | param x | param &a | x = call f, n | return [x] | read x | print x | println
+  Arrays: element offset = index * width  (NUM 4, REAL 8, LETTER 1, FLAG 1, TEXT 8 bytes).
+  Booleans in conditions use jumping (short-circuit) code; CHOOSE becomes a sequence of tests.
+
+--- 5.1 Three-address code --------------------------------------------------
+FUNCTION fib(n)   returns NUM
+     1:   calls = calls + 1
+     2:   if n >= 2 goto L1
+     3:   return n
+  L1:
+     4:   t1 = n - 1
+     5:   param t1
+     6:   t2 = call fib, 1
+     7:   t3 = n - 2
+     8:   param t3
+     9:   t4 = call fib, 1
+    10:   t5 = t2 + t4
+    11:   return t5
+END fib
+
+FUNCTION gcd(a, b)   returns NUM
+  L2:
+     1:   if b == 0 goto L3
+     2:   t = a % b
+     3:   a = b
+     4:   b = t
+     5:   goto L2
+  L3:
+     6:   return a
+END gcd
+
+FUNCTION bubbleSort(v, n)   returns VOID
+     1:   i = 0
+  L4:
+     2:   t1 = n - 1
+     3:   if i >= t1 goto L6
+     4:   swapped = FALSE
+     5:   j = 0
+  L7:
+     6:   t2 = n - 1
+     7:   t3 = t2 - i
+     8:   if j >= t3 goto L9
+     9:   t4 = j * 4
+    10:   t5 = v[t4]
+    11:   t6 = j + 1
+    12:   t7 = t6 * 4
+    13:   t8 = v[t7]
+    14:   if t5 <= t8 goto L10
+    15:   t9 = j * 4
+    16:   tmp = v[t9]
+    17:   t10 = j * 4
+    18:   t11 = j + 1
+    19:   t12 = t11 * 4
+    20:   t13 = v[t12]
+    21:   v[t10] = t13
+    22:   t14 = j + 1
+    23:   t15 = t14 * 4
+    24:   v[t15] = tmp
+    25:   swapped = TRUE
+  L10:
+  L8:
+    26:   j = j + 1
+    27:   goto L7
+  L9:
+    28:   if swapped goto L11
+    29:   goto L6
+  L11:
+  L5:
+    30:   i = i + 1
+    31:   goto L4
+  L6:
+    32:   return
+END bubbleSort
+
+FUNCTION binarySearch(v, n, key)   returns NUM
+     1:   lo = 0
+     2:   hi = n - 1
+  L12:
+     3:   if lo > hi goto L13
+     4:   t1 = lo + hi
+     5:   mid = t1 / 2
+     6:   t2 = mid * 4
+     7:   t3 = v[t2]
+     8:   if t3 != key goto L14
+     9:   return mid
+  L14:
+    10:   t4 = mid * 4
+    11:   t5 = v[t4]
+    12:   if t5 >= key goto L15
+    13:   lo = mid + 1
+    14:   goto L16
+  L15:
+    15:   hi = mid - 1
+  L16:
+    16:   goto L12
+  L13:
+    17:   t6 = - 1
+    18:   return t6
+END binarySearch
+
+FUNCTION join(v, n)   returns TEXT
+     1:   s = "["
+     2:   i = 0
+  L17:
+     3:   if i >= n goto L19
+     4:   if i <= 0 goto L20
+     5:   s = concat s, ", "
+  L20:
+     6:   t1 = i * 4
+     7:   t2 = v[t1]
+     8:   t3 = (TEXT) t2
+     9:   s = concat s, t3
+  L18:
+    10:   i = i + 1
+    11:   goto L17
+  L19:
+    12:   t4 = concat s, "]"
+    13:   return t4
+END join
+
+FUNCTION isPrime(n)   returns FLAG
+     1:   if n >= 2 goto L21
+     2:   return FALSE
+  L21:
+     3:   d = 2
+  L22:
+     4:   t1 = d * d
+     5:   if t1 > n goto L24
+     6:   t2 = n % d
+     7:   if t2 != 0 goto L25
+     8:   return FALSE
+  L25:
+  L23:
+     9:   d = d + 1
+    10:   goto L22
+  L24:
+    11:   return TRUE
+END isPrime
+
+FUNCTION power(base, e)   returns REAL
+     1:   r = 1.0
+     2:   i = 0
+  L26:
+     3:   if e != 0 goto L29
+     4:   goto L28
+  L29:
+     5:   r = r * base
+     6:   i = i + 1
+  L27:
+     7:   if i < e goto L26
+  L28:
+     8:   return r
+END power
+
+FUNCTION main()   returns VOID
+     1:   calls = 0
+     2:   data[0] = 42
+     3:   data[4] = 7
+     4:   data[8] = 19
+     5:   data[12] = 3
+     6:   data[16] = 88
+     7:   data[20] = 21
+     8:   data[24] = 5
+     9:   data[28] = 64
+    10:   print "before: "
+    11:   param &data
+    12:   param 8
+    13:   t1 = call join, 2
+    14:   print t1
+    15:   println
+    16:   param &data
+    17:   param 8
+    18:   call bubbleSort, 2
+    19:   print "after:  "
+    20:   param &data
+    21:   param 8
+    22:   t2 = call join, 2
+    23:   print t2
+    24:   println
+    25:   print "index of 21 = "
+    26:   param &data
+    27:   param 8
+    28:   param 21
+    29:   t3 = call binarySearch, 3
+    30:   print t3
+    31:   print ", index of 50 = "
+    32:   param &data
+    33:   param 8
+    34:   param 50
+    35:   t4 = call binarySearch, 3
+    36:   print t4
+    37:   println
+    38:   print "fib(15) = "
+    39:   param 15
+    40:   t5 = call fib, 1
+    41:   print t5
+    42:   print " using "
+    43:   print calls
+    44:   print " calls"
+    45:   println
+    46:   print "gcd(84, 36) = "
+    47:   param 84
+    48:   param 36
+    49:   t6 = call gcd, 2
+    50:   print t6
+    51:   println
+    52:   primes = ""
+    53:   count = 0
+    54:   n = 2
+  L30:
+    55:   if count >= 10 goto L32
+    56:   param n
+    57:   t7 = call isPrime, 1
+    58:   if t7 goto L33
+    59:   goto L31
+  L33:
+    60:   t8 = (TEXT) n
+    61:   t9 = concat primes, t8
+    62:   primes = concat t9, " "
+    63:   count = count + 1
+  L31:
+    64:   n = n + 1
+    65:   goto L30
+  L32:
+    66:   print "first 10 primes: "
+    67:   print primes
+    68:   println
+    69:   r = 1
+  L34:
+    70:   if r > 4 goto L36
+    71:   row = ""
+    72:   c = 1
+  L37:
+    73:   if c > 10 goto L39
+    74:   t10 = r * 2
+    75:   if c <= t10 goto L40
+    76:   goto L39
+  L40:
+    77:   t11 = r * c
+    78:   t12 = (TEXT) t11
+    79:   t13 = concat row, t12
+    80:   row = concat t13, "\t"
+  L38:
+    81:   c = c + 1
+    82:   goto L37
+  L39:
+    83:   print row
+    84:   println
+  L35:
+    85:   r = r + 1
+    86:   goto L34
+  L36:
+    87:   k = 1
+  L41:
+    88:   if k > 4 goto L43
+    89:   msg = ""
+    90:   t14 = k
+    91:   if t14 == 1 goto L45
+    92:   if t14 == 2 goto L46
+    93:   if t14 == 3 goto L47
+    94:   goto L48
+  L45:
+    95:   msg = "one"
+    96:   goto L44
+  L46:
+    97:   msg = "two+"
+  L47:
+    98:   msg = concat msg, "three"
+    99:   goto L44
+  L48:
+   100:   msg = "many"
+  L44:
+   101:   print k
+   102:   print " -> "
+   103:   print msg
+   104:   println
+  L42:
+   105:   k = k + 1
+   106:   goto L41
+  L43:
+   107:   ch = 'A'
+   108:   abc = ""
+  L49:
+   109:   if ch > 'E' goto L50
+   110:   t15 = (TEXT) ch
+   111:   abc = concat abc, t15
+   112:   t16 = (NUM) ch
+   113:   t17 = t16 + 1
+   114:   ch = (LETTER) t17
+   115:   goto L49
+  L50:
+   116:   print "letters: "
+   117:   print abc
+   118:   print ", code of 'Z' = "
+   119:   t18 = (NUM) 'Z'
+   120:   print t18
+   121:   println
+   122:   x = 1
+   123:   x.1 = 2
+   124:   print "inner x = "
+   125:   print x.1
+   126:   println
+   127:   print "outer x = "
+   128:   print x
+   129:   println
+   130:   print "2.5^3 = "
+   131:   param 2.5
+   132:   param 3
+   133:   t19 = call power, 2
+   134:   print t19
+   135:   print ", 7/2 = "
+   136:   t20 = 7 / 2
+   137:   print t20
+   138:   print ", 7.0/2 = "
+   139:   t21 = (REAL) 2
+   140:   t22 = 7.0 / t21
+   141:   print t22
+   142:   print ", -7 % 3 = "
+   143:   t23 = - 7
+   144:   t24 = t23 % 3
+   145:   print t24
+   146:   println
+   147:   param 97
+   148:   t25 = call isPrime, 1
+   149:   ifFalse t25 goto L51
+   150:   param 91
+   151:   t26 = call isPrime, 1
+   152:   if t26 goto L51
+   153:   p = TRUE
+   154:   goto L52
+  L51:
+   155:   p = FALSE
+  L52:
+   156:   print "97 prime and 91 not prime: "
+   157:   print p
+   158:   println
+   159:   return
+END main
+
+  Total: 258 instructions, 52 labels.
+
+--- 5.2 Quadruples  (op, arg1, arg2, result) --------------------------------
+Function fib
++----+--------+-------+------+--------+------+
+| #  | op     | arg1  | arg2 | result | type |
++----+--------+-------+------+--------+------+
+| 0  | +      | calls | 1    | calls  | NUM  |
+| 1  | if>=   | n     | 2    | L1     | NUM  |
+| 2  | return | n     |      |        | NUM  |
+| 3  | label  |       |      | L1     |      |
+| 4  | -      | n     | 1    | t1     | NUM  |
+| 5  | param  | t1    |      |        | NUM  |
+| 6  | call   | fib   | 1    | t2     | NUM  |
+| 7  | -      | n     | 2    | t3     | NUM  |
+| 8  | param  | t3    |      |        | NUM  |
+| 9  | call   | fib   | 1    | t4     | NUM  |
+| 10 | +      | t2    | t4   | t5     | NUM  |
+| 11 | return | t5    |      |        | NUM  |
++----+--------+-------+------+--------+------+
+
+Function gcd
++---+--------+------+------+--------+------+
+| # | op     | arg1 | arg2 | result | type |
++---+--------+------+------+--------+------+
+| 0 | label  |      |      | L2     |      |
+| 1 | if==   | b    | 0    | L3     | NUM  |
+| 2 | %      | a    | b    | t      | NUM  |
+| 3 | =      | b    |      | a      | NUM  |
+| 4 | =      | t    |      | b      | NUM  |
+| 5 | goto   |      |      | L2     |      |
+| 6 | label  |      |      | L3     |      |
+| 7 | return | a    |      |        | NUM  |
++---+--------+------+------+--------+------+
+
+Function bubbleSort
++----+--------+---------+------+---------+------+
+| #  | op     | arg1    | arg2 | result  | type |
++----+--------+---------+------+---------+------+
+| 0  | =      | 0       |      | i       | NUM  |
+| 1  | label  |         |      | L4      |      |
+| 2  | -      | n       | 1    | t1      | NUM  |
+| 3  | if>=   | i       | t1   | L6      | NUM  |
+| 4  | =      | FALSE   |      | swapped | FLAG |
+| 5  | =      | 0       |      | j       | NUM  |
+| 6  | label  |         |      | L7      |      |
+| 7  | -      | n       | 1    | t2      | NUM  |
+| 8  | -      | t2      | i    | t3      | NUM  |
+| 9  | if>=   | j       | t3   | L9      | NUM  |
+| 10 | *      | j       | 4    | t4      | NUM  |
+| 11 | =[]    | v       | t4   | t5      | NUM  |
+| 12 | +      | j       | 1    | t6      | NUM  |
+| 13 | *      | t6      | 4    | t7      | NUM  |
+| 14 | =[]    | v       | t7   | t8      | NUM  |
+| 15 | if<=   | t5      | t8   | L10     | NUM  |
+| 16 | *      | j       | 4    | t9      | NUM  |
+| 17 | =[]    | v       | t9   | tmp     | NUM  |
+| 18 | *      | j       | 4    | t10     | NUM  |
+| 19 | +      | j       | 1    | t11     | NUM  |
+| 20 | *      | t11     | 4    | t12     | NUM  |
+| 21 | =[]    | v       | t12  | t13     | NUM  |
+| 22 | []=    | t10     | t13  | v       | NUM  |
+| 23 | +      | j       | 1    | t14     | NUM  |
+| 24 | *      | t14     | 4    | t15     | NUM  |
+| 25 | []=    | t15     | tmp  | v       | NUM  |
+| 26 | =      | TRUE    |      | swapped | FLAG |
+| 27 | label  |         |      | L10     |      |
+| 28 | label  |         |      | L8      |      |
+| 29 | +      | j       | 1    | j       | NUM  |
+| 30 | goto   |         |      | L7      |      |
+| 31 | label  |         |      | L9      |      |
+| 32 | if     | swapped |      | L11     |      |
+| 33 | goto   |         |      | L6      |      |
+| 34 | label  |         |      | L11     |      |
+| 35 | label  |         |      | L5      |      |
+| 36 | +      | i       | 1    | i       | NUM  |
+| 37 | goto   |         |      | L4      |      |
+| 38 | label  |         |      | L6      |      |
+| 39 | return |         |      |         |      |
++----+--------+---------+------+---------+------+
+
+Function binarySearch
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | =      | 0    |      | lo     | NUM  |
+| 1  | -      | n    | 1    | hi     | NUM  |
+| 2  | label  |      |      | L12    |      |
+| 3  | if>    | lo   | hi   | L13    | NUM  |
+| 4  | +      | lo   | hi   | t1     | NUM  |
+| 5  | /      | t1   | 2    | mid    | NUM  |
+| 6  | *      | mid  | 4    | t2     | NUM  |
+| 7  | =[]    | v    | t2   | t3     | NUM  |
+| 8  | if!=   | t3   | key  | L14    | NUM  |
+| 9  | return | mid  |      |        | NUM  |
+| 10 | label  |      |      | L14    |      |
+| 11 | *      | mid  | 4    | t4     | NUM  |
+| 12 | =[]    | v    | t4   | t5     | NUM  |
+| 13 | if>=   | t5   | key  | L15    | NUM  |
+| 14 | +      | mid  | 1    | lo     | NUM  |
+| 15 | goto   |      |      | L16    |      |
+| 16 | label  |      |      | L15    |      |
+| 17 | -      | mid  | 1    | hi     | NUM  |
+| 18 | label  |      |      | L16    |      |
+| 19 | goto   |      |      | L12    |      |
+| 20 | label  |      |      | L13    |      |
+| 21 | neg    | 1    |      | t6     | NUM  |
+| 22 | return | t6   |      |        | NUM  |
++----+--------+------+------+--------+------+
+
+Function join
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | =      | "["  |      | s      | TEXT |
+| 1  | =      | 0    |      | i      | NUM  |
+| 2  | label  |      |      | L17    |      |
+| 3  | if>=   | i    | n    | L19    | NUM  |
+| 4  | if<=   | i    | 0    | L20    | NUM  |
+| 5  | concat | s    | ", " | s      | TEXT |
+| 6  | label  |      |      | L20    |      |
+| 7  | *      | i    | 4    | t1     | NUM  |
+| 8  | =[]    | v    | t1   | t2     | NUM  |
+| 9  | conv   | t2   |      | t3     | TEXT |
+| 10 | concat | s    | t3   | s      | TEXT |
+| 11 | label  |      |      | L18    |      |
+| 12 | +      | i    | 1    | i      | NUM  |
+| 13 | goto   |      |      | L17    |      |
+| 14 | label  |      |      | L19    |      |
+| 15 | concat | s    | "]"  | t4     | TEXT |
+| 16 | return | t4   |      |        | TEXT |
++----+--------+------+------+--------+------+
+
+Function isPrime
++----+--------+-------+------+--------+------+
+| #  | op     | arg1  | arg2 | result | type |
++----+--------+-------+------+--------+------+
+| 0  | if>=   | n     | 2    | L21    | NUM  |
+| 1  | return | FALSE |      |        | FLAG |
+| 2  | label  |       |      | L21    |      |
+| 3  | =      | 2     |      | d      | NUM  |
+| 4  | label  |       |      | L22    |      |
+| 5  | *      | d     | d    | t1     | NUM  |
+| 6  | if>    | t1    | n    | L24    | NUM  |
+| 7  | %      | n     | d    | t2     | NUM  |
+| 8  | if!=   | t2    | 0    | L25    | NUM  |
+| 9  | return | FALSE |      |        | FLAG |
+| 10 | label  |       |      | L25    |      |
+| 11 | label  |       |      | L23    |      |
+| 12 | +      | d     | 1    | d      | NUM  |
+| 13 | goto   |       |      | L22    |      |
+| 14 | label  |       |      | L24    |      |
+| 15 | return | TRUE  |      |        | FLAG |
++----+--------+-------+------+--------+------+
+
+Function power
++----+--------+------+------+--------+------+
+| #  | op     | arg1 | arg2 | result | type |
++----+--------+------+------+--------+------+
+| 0  | =      | 1.0  |      | r      | REAL |
+| 1  | =      | 0    |      | i      | NUM  |
+| 2  | label  |      |      | L26    |      |
+| 3  | if!=   | e    | 0    | L29    | NUM  |
+| 4  | goto   |      |      | L28    |      |
+| 5  | label  |      |      | L29    |      |
+| 6  | *      | r    | base | r      | REAL |
+| 7  | +      | i    | 1    | i      | NUM  |
+| 8  | label  |      |      | L27    |      |
+| 9  | if<    | i    | e    | L26    | NUM  |
+| 10 | label  |      |      | L28    |      |
+| 11 | return | r    |      |        | REAL |
++----+--------+------+------+--------+------+
+
+Function main
++-----+---------+-------------------------------+---------+--------+--------+
+| #   | op      | arg1                          | arg2    | result | type   |
++-----+---------+-------------------------------+---------+--------+--------+
+| 0   | =       | 0                             |         | calls  | NUM    |
+| 1   | []=     | 0                             | 42      | data   | NUM    |
+| 2   | []=     | 4                             | 7       | data   | NUM    |
+| 3   | []=     | 8                             | 19      | data   | NUM    |
+| 4   | []=     | 12                            | 3       | data   | NUM    |
+| 5   | []=     | 16                            | 88      | data   | NUM    |
+| 6   | []=     | 20                            | 21      | data   | NUM    |
+| 7   | []=     | 24                            | 5       | data   | NUM    |
+| 8   | []=     | 28                            | 64      | data   | NUM    |
+| 9   | print   | "before: "                    |         |        | TEXT   |
+| 10  | param&  | data                          |         |        | NUM    |
+| 11  | param   | 8                             |         |        | NUM    |
+| 12  | call    | join                          | 2       | t1     | TEXT   |
+| 13  | print   | t1                            |         |        | TEXT   |
+| 14  | println |                               |         |        |        |
+| 15  | param&  | data                          |         |        | NUM    |
+| 16  | param   | 8                             |         |        | NUM    |
+| 17  | call    | bubbleSort                    | 2       |        |        |
+| 18  | print   | "after:  "                    |         |        | TEXT   |
+| 19  | param&  | data                          |         |        | NUM    |
+| 20  | param   | 8                             |         |        | NUM    |
+| 21  | call    | join                          | 2       | t2     | TEXT   |
+| 22  | print   | t2                            |         |        | TEXT   |
+| 23  | println |                               |         |        |        |
+| 24  | print   | "index of 21 = "              |         |        | TEXT   |
+| 25  | param&  | data                          |         |        | NUM    |
+| 26  | param   | 8                             |         |        | NUM    |
+| 27  | param   | 21                            |         |        | NUM    |
+| 28  | call    | binarySearch                  | 3       | t3     | NUM    |
+| 29  | print   | t3                            |         |        | NUM    |
+| 30  | print   | ", index of 50 = "            |         |        | TEXT   |
+| 31  | param&  | data                          |         |        | NUM    |
+| 32  | param   | 8                             |         |        | NUM    |
+| 33  | param   | 50                            |         |        | NUM    |
+| 34  | call    | binarySearch                  | 3       | t4     | NUM    |
+| 35  | print   | t4                            |         |        | NUM    |
+| 36  | println |                               |         |        |        |
+| 37  | print   | "fib(15) = "                  |         |        | TEXT   |
+| 38  | param   | 15                            |         |        | NUM    |
+| 39  | call    | fib                           | 1       | t5     | NUM    |
+| 40  | print   | t5                            |         |        | NUM    |
+| 41  | print   | " using "                     |         |        | TEXT   |
+| 42  | print   | calls                         |         |        | NUM    |
+| 43  | print   | " calls"                      |         |        | TEXT   |
+| 44  | println |                               |         |        |        |
+| 45  | print   | "gcd(84, 36) = "              |         |        | TEXT   |
+| 46  | param   | 84                            |         |        | NUM    |
+| 47  | param   | 36                            |         |        | NUM    |
+| 48  | call    | gcd                           | 2       | t6     | NUM    |
+| 49  | print   | t6                            |         |        | NUM    |
+| 50  | println |                               |         |        |        |
+| 51  | =       | ""                            |         | primes | TEXT   |
+| 52  | =       | 0                             |         | count  | NUM    |
+| 53  | =       | 2                             |         | n      | NUM    |
+| 54  | label   |                               |         | L30    |        |
+| 55  | if>=    | count                         | 10      | L32    | NUM    |
+| 56  | param   | n                             |         |        | NUM    |
+| 57  | call    | isPrime                       | 1       | t7     | FLAG   |
+| 58  | if      | t7                            |         | L33    |        |
+| 59  | goto    |                               |         | L31    |        |
+| 60  | label   |                               |         | L33    |        |
+| 61  | conv    | n                             |         | t8     | TEXT   |
+| 62  | concat  | primes                        | t8      | t9     | TEXT   |
+| 63  | concat  | t9                            | " "     | primes | TEXT   |
+| 64  | +       | count                         | 1       | count  | NUM    |
+| 65  | label   |                               |         | L31    |        |
+| 66  | +       | n                             | 1       | n      | NUM    |
+| 67  | goto    |                               |         | L30    |        |
+| 68  | label   |                               |         | L32    |        |
+| 69  | print   | "first 10 primes: "           |         |        | TEXT   |
+| 70  | print   | primes                        |         |        | TEXT   |
+| 71  | println |                               |         |        |        |
+| 72  | =       | 1                             |         | r      | NUM    |
+| 73  | label   |                               |         | L34    |        |
+| 74  | if>     | r                             | 4       | L36    | NUM    |
+| 75  | =       | ""                            |         | row    | TEXT   |
+| 76  | =       | 1                             |         | c      | NUM    |
+| 77  | label   |                               |         | L37    |        |
+| 78  | if>     | c                             | 10      | L39    | NUM    |
+| 79  | *       | r                             | 2       | t10    | NUM    |
+| 80  | if<=    | c                             | t10     | L40    | NUM    |
+| 81  | goto    |                               |         | L39    |        |
+| 82  | label   |                               |         | L40    |        |
+| 83  | *       | r                             | c       | t11    | NUM    |
+| 84  | conv    | t11                           |         | t12    | TEXT   |
+| 85  | concat  | row                           | t12     | t13    | TEXT   |
+| 86  | concat  | t13                           | "\t"    | row    | TEXT   |
+| 87  | label   |                               |         | L38    |        |
+| 88  | +       | c                             | 1       | c      | NUM    |
+| 89  | goto    |                               |         | L37    |        |
+| 90  | label   |                               |         | L39    |        |
+| 91  | print   | row                           |         |        | TEXT   |
+| 92  | println |                               |         |        |        |
+| 93  | label   |                               |         | L35    |        |
+| 94  | +       | r                             | 1       | r      | NUM    |
+| 95  | goto    |                               |         | L34    |        |
+| 96  | label   |                               |         | L36    |        |
+| 97  | =       | 1                             |         | k      | NUM    |
+| 98  | label   |                               |         | L41    |        |
+| 99  | if>     | k                             | 4       | L43    | NUM    |
+| 100 | =       | ""                            |         | msg    | TEXT   |
+| 101 | =       | k                             |         | t14    | NUM    |
+| 102 | if==    | t14                           | 1       | L45    | NUM    |
+| 103 | if==    | t14                           | 2       | L46    | NUM    |
+| 104 | if==    | t14                           | 3       | L47    | NUM    |
+| 105 | goto    |                               |         | L48    |        |
+| 106 | label   |                               |         | L45    |        |
+| 107 | =       | "one"                         |         | msg    | TEXT   |
+| 108 | goto    |                               |         | L44    |        |
+| 109 | label   |                               |         | L46    |        |
+| 110 | =       | "two+"                        |         | msg    | TEXT   |
+| 111 | label   |                               |         | L47    |        |
+| 112 | concat  | msg                           | "three" | msg    | TEXT   |
+| 113 | goto    |                               |         | L44    |        |
+| 114 | label   |                               |         | L48    |        |
+| 115 | =       | "many"                        |         | msg    | TEXT   |
+| 116 | label   |                               |         | L44    |        |
+| 117 | print   | k                             |         |        | NUM    |
+| 118 | print   | " -> "                        |         |        | TEXT   |
+| 119 | print   | msg                           |         |        | TEXT   |
+| 120 | println |                               |         |        |        |
+| 121 | label   |                               |         | L42    |        |
+| 122 | +       | k                             | 1       | k      | NUM    |
+| 123 | goto    |                               |         | L41    |        |
+| 124 | label   |                               |         | L43    |        |
+| 125 | =       | 'A'                           |         | ch     | LETTER |
+| 126 | =       | ""                            |         | abc    | TEXT   |
+| 127 | label   |                               |         | L49    |        |
+| 128 | if>     | ch                            | 'E'     | L50    | LETTER |
+| 129 | conv    | ch                            |         | t15    | TEXT   |
+| 130 | concat  | abc                           | t15     | abc    | TEXT   |
+| 131 | conv    | ch                            |         | t16    | NUM    |
+| 132 | +       | t16                           | 1       | t17    | NUM    |
+| 133 | conv    | t17                           |         | ch     | LETTER |
+| 134 | goto    |                               |         | L49    |        |
+| 135 | label   |                               |         | L50    |        |
+| 136 | print   | "letters: "                   |         |        | TEXT   |
+| 137 | print   | abc                           |         |        | TEXT   |
+| 138 | print   | ", code of 'Z' = "            |         |        | TEXT   |
+| 139 | conv    | 'Z'                           |         | t18    | NUM    |
+| 140 | print   | t18                           |         |        | NUM    |
+| 141 | println |                               |         |        |        |
+| 142 | =       | 1                             |         | x      | NUM    |
+| 143 | =       | 2                             |         | x.1    | NUM    |
+| 144 | print   | "inner x = "                  |         |        | TEXT   |
+| 145 | print   | x.1                           |         |        | NUM    |
+| 146 | println |                               |         |        |        |
+| 147 | print   | "outer x = "                  |         |        | TEXT   |
+| 148 | print   | x                             |         |        | NUM    |
+| 149 | println |                               |         |        |        |
+| 150 | print   | "2.5^3 = "                    |         |        | TEXT   |
+| 151 | param   | 2.5                           |         |        | REAL   |
+| 152 | param   | 3                             |         |        | NUM    |
+| 153 | call    | power                         | 2       | t19    | REAL   |
+| 154 | print   | t19                           |         |        | REAL   |
+| 155 | print   | ", 7/2 = "                    |         |        | TEXT   |
+| 156 | /       | 7                             | 2       | t20    | NUM    |
+| 157 | print   | t20                           |         |        | NUM    |
+| 158 | print   | ", 7.0/2 = "                  |         |        | TEXT   |
+| 159 | conv    | 2                             |         | t21    | REAL   |
+| 160 | /       | 7.0                           | t21     | t22    | REAL   |
+| 161 | print   | t22                           |         |        | REAL   |
+| 162 | print   | ", -7 % 3 = "                 |         |        | TEXT   |
+| 163 | neg     | 7                             |         | t23    | NUM    |
+| 164 | %       | t23                           | 3       | t24    | NUM    |
+| 165 | print   | t24                           |         |        | NUM    |
+| 166 | println |                               |         |        |        |
+| 167 | param   | 97                            |         |        | NUM    |
+| 168 | call    | isPrime                       | 1       | t25    | FLAG   |
+| 169 | ifFalse | t25                           |         | L51    |        |
+| 170 | param   | 91                            |         |        | NUM    |
+| 171 | call    | isPrime                       | 1       | t26    | FLAG   |
+| 172 | if      | t26                           |         | L51    |        |
+| 173 | =       | TRUE                          |         | p      | FLAG   |
+| 174 | goto    |                               |         | L52    |        |
+| 175 | label   |                               |         | L51    |        |
+| 176 | =       | FALSE                         |         | p      | FLAG   |
+| 177 | label   |                               |         | L52    |        |
+| 178 | print   | "97 prime and 91 not prime: " |         |        | TEXT   |
+| 179 | print   | p                             |         |        | FLAG   |
+| 180 | println |                               |         |        |        |
+| 181 | return  |                               |         |        |        |
++-----+---------+-------------------------------+---------+--------+--------+
+
+
+--- 5.3 Triples for function binarySearch  (results referenced by position) --
++------+--------+------+------------+
+| #    | op     | arg1 | arg2       |
++------+--------+------+------------+
+| (0)  | =      | lo   | 0          |
+| (1)  | -      | n    | 1          |
+| (2)  | if>    | lo   | hi -> L13  |
+| (3)  | +      | lo   | hi         |
+| (4)  | /      | (3)  | 2          |
+| (5)  | *      | mid  | 4          |
+| (6)  | =[]    | v    | (5)        |
+| (7)  | if!=   | (6)  | key -> L14 |
+| (8)  | return | mid  |            |
+| (9)  | *      | mid  | 4          |
+| (10) | =[]    | v    | (9)        |
+| (11) | if>=   | (10) | key -> L15 |
+| (12) | +      | mid  | 1          |
+| (13) | goto   |      | L16        |
+| (14) | -      | mid  | 1          |
+| (15) | goto   |      | L12        |
+| (16) | neg    | 1    |            |
+| (17) | return | (16) |            |
++------+--------+------+------------+
+
+--- 5.4 Translation-scheme actions applied (labels chosen for each construct) --
+  line 8: S -> IF (B) S1   B.false = L1
+  line 13: S -> WHILE (B) S1   begin = L2, B.false = S.next = L3, S1.next = begin
+  line 25: S -> IF (B) S1   B.false = L10
+  line 24: S -> FOR (I; B; U) S1   test = L7, continue = L8, B.false = L9
+  line 32: S -> IF (B) S1   B.false = L11
+  line 22: S -> FOR (I; B; U) S1   test = L4, continue = L5, B.false = L6
+  line 40: S -> IF (B) S1   B.false = L14
+  line 41: S -> IF (B) S1 ELSE S2   B.false = L15, S.next = L16
+  line 38: S -> WHILE (B) S1   begin = L12, B.false = S.next = L13, S1.next = begin
+  line 50: S -> IF (B) S1   B.false = L20
+  line 49: S -> FOR (I; B; U) S1   test = L17, continue = L18, B.false = L19
+  line 57: S -> IF (B) S1   B.false = L21
+  line 59: S -> IF (B) S1   B.false = L25
+  line 58: S -> FOR (I; B; U) S1   test = L22, continue = L23, B.false = L24
+  line 68: S -> IF (B) S1   B.false = L29
+  line 67: S -> DO S1 WHILE (B)   B.true = L26, B.false = S.next = L28
+  line 76: array data[8] width 4 -> 8 element store(s)  a[i*w] = e
+  line 88: S -> IF (B) S1   B.false = L33
+  line 87: S -> FOR (I; B; U) S1   test = L30, continue = L31, B.false = L32
+  line 98: S -> IF (B) S1   B.false = L40
+  line 97: S -> FOR (I; B; U) S1   test = L37, continue = L38, B.false = L39
+  line 95: S -> FOR (I; B; U) S1   test = L34, continue = L35, B.false = L36
+  line 107: CHOOSE -> test sequence 'if t == c goto Lc', 4 clause(s), exit = L44
+  line 105: S -> FOR (I; B; U) S1   test = L41, continue = L42, B.false = L43
+  line 119: S -> WHILE (B) S1   begin = L49, B.false = S.next = L50, S1.next = begin
+
+  Instruction mix:  %=3  *=13  +=18  -=7  /=3  ==31  =[]=7  []==10  call=13  concat=9  conv=8  goto=20  if=3  if relop goto=24  ifFalse=1  label=52  neg=2  param=17  param&=5  print=39  println=13  return=12

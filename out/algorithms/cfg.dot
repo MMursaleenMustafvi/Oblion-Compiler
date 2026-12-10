@@ -1,0 +1,188 @@
+digraph CFG {
+  subgraph "cluster_fib" {
+    label="fib";
+    "fib_B0" [shape=box, fontname="Consolas", label="B0\lcalls = calls + 1\lif n >= 2 goto L1\l"];
+    "fib_B1" [shape=box, fontname="Consolas", label="B1\lreturn n\l"];
+    "fib_B2" [shape=box, fontname="Consolas", label="B2\lL1:\lt1 = n - 1\lparam t1\lt2 = call fib, 1\lt3 = n - 2\lparam t3\lt4 = call fib, 1\lt5 = t2 + t4\lreturn t5\l"];
+    "fib_B0" -> "fib_B2";
+    "fib_B0" -> "fib_B1";
+  }
+  subgraph "cluster_gcd" {
+    label="gcd";
+    "gcd_B0" [shape=box, fontname="Consolas", label="B0\lL2:\lif b == 0 goto L3\l"];
+    "gcd_B1" [shape=box, fontname="Consolas", label="B1\lt = a % b\la = b\lb = t\lgoto L2\l"];
+    "gcd_B2" [shape=box, fontname="Consolas", label="B2\lL3:\lreturn a\l"];
+    "gcd_B0" -> "gcd_B2";
+    "gcd_B0" -> "gcd_B1";
+    "gcd_B1" -> "gcd_B0";
+  }
+  subgraph "cluster_bubbleSort" {
+    label="bubbleSort";
+    "bubbleSort_B0" [shape=box, fontname="Consolas", label="B0\li = 0\lt1 = n - 1\l"];
+    "bubbleSort_B1" [shape=box, fontname="Consolas", label="B1\lL4:\lif i >= t1 goto L6\l"];
+    "bubbleSort_B2" [shape=box, fontname="Consolas", label="B2\lswapped = FALSE\lj = 0\lt3 = t1 - i\l"];
+    "bubbleSort_B3" [shape=box, fontname="Consolas", label="B3\lL7:\lif j >= t3 goto L9\l"];
+    "bubbleSort_B4" [shape=box, fontname="Consolas", label="B4\lt16 = j * 4\lt5 = v[t16]\lt18 = j + 1\lt19 = t18 * 4\lt8 = v[t19]\lif t5 <= t8 goto L10\l"];
+    "bubbleSort_B5" [shape=box, fontname="Consolas", label="B5\ltmp = v[t16]\lt13 = v[t19]\lv[t16] = t13\lv[t19] = tmp\lswapped = TRUE\l"];
+    "bubbleSort_B6" [shape=box, fontname="Consolas", label="B6\lL10:\lj = t18\lgoto L7\l"];
+    "bubbleSort_B7" [shape=box, fontname="Consolas", label="B7\lL9:\lifFalse swapped goto L6\l"];
+    "bubbleSort_B8" [shape=box, fontname="Consolas", label="B8\li = i + 1\lgoto L4\l"];
+    "bubbleSort_B9" [shape=box, fontname="Consolas", label="B9\lL6:\lreturn\l"];
+    "bubbleSort_B0" -> "bubbleSort_B1";
+    "bubbleSort_B1" -> "bubbleSort_B9";
+    "bubbleSort_B1" -> "bubbleSort_B2";
+    "bubbleSort_B2" -> "bubbleSort_B3";
+    "bubbleSort_B3" -> "bubbleSort_B7";
+    "bubbleSort_B3" -> "bubbleSort_B4";
+    "bubbleSort_B4" -> "bubbleSort_B6";
+    "bubbleSort_B4" -> "bubbleSort_B5";
+    "bubbleSort_B5" -> "bubbleSort_B6";
+    "bubbleSort_B6" -> "bubbleSort_B3";
+    "bubbleSort_B7" -> "bubbleSort_B9";
+    "bubbleSort_B7" -> "bubbleSort_B8";
+    "bubbleSort_B8" -> "bubbleSort_B1";
+  }
+  subgraph "cluster_binarySearch" {
+    label="binarySearch";
+    "binarySearch_B0" [shape=box, fontname="Consolas", label="B0\llo = 0\lhi = n - 1\l"];
+    "binarySearch_B1" [shape=box, fontname="Consolas", label="B1\lL12:\lif lo > hi goto L13\l"];
+    "binarySearch_B2" [shape=box, fontname="Consolas", label="B2\lt1 = lo + hi\lmid = t1 / 2\lt7 = mid * 4\lt3 = v[t7]\lif t3 != key goto L14\l"];
+    "binarySearch_B3" [shape=box, fontname="Consolas", label="B3\lreturn mid\l"];
+    "binarySearch_B4" [shape=box, fontname="Consolas", label="B4\lL14:\lt5 = v[t7]\lif t5 >= key goto L15\l"];
+    "binarySearch_B5" [shape=box, fontname="Consolas", label="B5\llo = mid + 1\lgoto L12\l"];
+    "binarySearch_B6" [shape=box, fontname="Consolas", label="B6\lL15:\lhi = mid - 1\lgoto L12\l"];
+    "binarySearch_B7" [shape=box, fontname="Consolas", label="B7\lL13:\lreturn -1\l"];
+    "binarySearch_B0" -> "binarySearch_B1";
+    "binarySearch_B1" -> "binarySearch_B7";
+    "binarySearch_B1" -> "binarySearch_B2";
+    "binarySearch_B2" -> "binarySearch_B4";
+    "binarySearch_B2" -> "binarySearch_B3";
+    "binarySearch_B4" -> "binarySearch_B6";
+    "binarySearch_B4" -> "binarySearch_B5";
+    "binarySearch_B5" -> "binarySearch_B1";
+    "binarySearch_B6" -> "binarySearch_B1";
+  }
+  subgraph "cluster_join" {
+    label="join";
+    "join_B0" [shape=box, fontname="Consolas", label="B0\ls = \"[\"\li = 0\lt5 = 0\l"];
+    "join_B1" [shape=box, fontname="Consolas", label="B1\lL17:\lif i >= n goto L19\l"];
+    "join_B2" [shape=box, fontname="Consolas", label="B2\lif i <= 0 goto L20\l"];
+    "join_B3" [shape=box, fontname="Consolas", label="B3\ls = concat s, \", \"\l"];
+    "join_B4" [shape=box, fontname="Consolas", label="B4\lL20:\lt2 = v[t5]\lt3 = (TEXT) t2\ls = concat s, t3\li = i + 1\lt5 = t5 + 4\lgoto L17\l"];
+    "join_B5" [shape=box, fontname="Consolas", label="B5\lL19:\lt4 = concat s, \"]\"\lreturn t4\l"];
+    "join_B0" -> "join_B1";
+    "join_B1" -> "join_B5";
+    "join_B1" -> "join_B2";
+    "join_B2" -> "join_B4";
+    "join_B2" -> "join_B3";
+    "join_B3" -> "join_B4";
+    "join_B4" -> "join_B1";
+  }
+  subgraph "cluster_isPrime" {
+    label="isPrime";
+    "isPrime_B0" [shape=box, fontname="Consolas", label="B0\lif n >= 2 goto L21\l"];
+    "isPrime_B1" [shape=box, fontname="Consolas", label="B1\lreturn FALSE\l"];
+    "isPrime_B2" [shape=box, fontname="Consolas", label="B2\lL21:\ld = 2\l"];
+    "isPrime_B3" [shape=box, fontname="Consolas", label="B3\lL22:\lt1 = d * d\lif t1 > n goto L24\l"];
+    "isPrime_B4" [shape=box, fontname="Consolas", label="B4\lt2 = n % d\lif t2 != 0 goto L25\l"];
+    "isPrime_B5" [shape=box, fontname="Consolas", label="B5\lreturn FALSE\l"];
+    "isPrime_B6" [shape=box, fontname="Consolas", label="B6\lL25:\ld = d + 1\lgoto L22\l"];
+    "isPrime_B7" [shape=box, fontname="Consolas", label="B7\lL24:\lreturn TRUE\l"];
+    "isPrime_B0" -> "isPrime_B2";
+    "isPrime_B0" -> "isPrime_B1";
+    "isPrime_B2" -> "isPrime_B3";
+    "isPrime_B3" -> "isPrime_B7";
+    "isPrime_B3" -> "isPrime_B4";
+    "isPrime_B4" -> "isPrime_B6";
+    "isPrime_B4" -> "isPrime_B5";
+    "isPrime_B6" -> "isPrime_B3";
+  }
+  subgraph "cluster_power" {
+    label="power";
+    "power_B0" [shape=box, fontname="Consolas", label="B0\lr = 1.0\li = 0\l"];
+    "power_B1" [shape=box, fontname="Consolas", label="B1\lL26:\lif e == 0 goto L28\l"];
+    "power_B2" [shape=box, fontname="Consolas", label="B2\lr = r * base\li = i + 1\lif i < e goto L26\l"];
+    "power_B3" [shape=box, fontname="Consolas", label="B3\lL28:\lreturn r\l"];
+    "power_B0" -> "power_B1";
+    "power_B1" -> "power_B3";
+    "power_B1" -> "power_B2";
+    "power_B2" -> "power_B1";
+    "power_B2" -> "power_B3";
+  }
+  subgraph "cluster_main" {
+    label="main";
+    "main_B0" [shape=box, fontname="Consolas", label="B0\lcalls = 0\ldata[0] = 42\ldata[4] = 7\ldata[8] = 19\ldata[12] = 3\ldata[16] = 88\ldata[20] = 21\ldata[24] = 5\ldata[28] = 64\lprint \"before: \"\lparam &data\lparam 8\lt1 = call join, 2\lprint t1\lprintln\lparam &data\lparam 8\lcall bubbleSort, 2\lprint \"after:  \"\lparam &data\lparam 8\lt2 = call join, 2\lprint t2\lprintln\lprint \"index of 21 = \"\lparam &data\lparam 8\lparam 21\lt3 = call binarySearch, 3\lprint t3\lprint \", index of 50 = \"\lparam &data\lparam 8\lparam 50\lt4 = call binarySearch, 3\lprint t4\lprintln\lprint \"fib(15) = \"\lparam 15\lt5 = call fib, 1\lprint t5\lprint \" using \"\lprint calls\lprint \" calls\"\lprintln\lprint \"gcd(84, 36) = \"\lparam 84\lparam 36\lt6 = call gcd, 2\lprint t6\lprintln\lprimes = \"\"\lcount = 0\ln = 2\l"];
+    "main_B1" [shape=box, fontname="Consolas", label="B1\lL30:\lif count >= 10 goto L32\l"];
+    "main_B2" [shape=box, fontname="Consolas", label="B2\lparam n\lt7 = call isPrime, 1\lifFalse t7 goto L31\l"];
+    "main_B3" [shape=box, fontname="Consolas", label="B3\lt8 = (TEXT) n\lt9 = concat primes, t8\lprimes = concat t9, \" \"\lcount = count + 1\l"];
+    "main_B4" [shape=box, fontname="Consolas", label="B4\lL31:\ln = n + 1\lgoto L30\l"];
+    "main_B5" [shape=box, fontname="Consolas", label="B5\lL32:\lprint \"first 10 primes: \"\lprint primes\lprintln\lr = 1\lt27 = 2\l"];
+    "main_B6" [shape=box, fontname="Consolas", label="B6\lL34:\lif r > 4 goto L36\l"];
+    "main_B7" [shape=box, fontname="Consolas", label="B7\lrow = \"\"\lc = 1\l"];
+    "main_B8" [shape=box, fontname="Consolas", label="B8\lL37:\lif c > 10 goto L39\l"];
+    "main_B9" [shape=box, fontname="Consolas", label="B9\lif c > t27 goto L39\l"];
+    "main_B10" [shape=box, fontname="Consolas", label="B10\lt11 = r * c\lt12 = (TEXT) t11\lt13 = concat row, t12\lrow = concat t13, \"\\t\"\lc = c + 1\lgoto L37\l"];
+    "main_B11" [shape=box, fontname="Consolas", label="B11\lL39:\lprint row\lprintln\lr = r + 1\lt27 = t27 + 2\lgoto L34\l"];
+    "main_B12" [shape=box, fontname="Consolas", label="B12\lL36:\lk = 1\l"];
+    "main_B13" [shape=box, fontname="Consolas", label="B13\lL41:\lif k > 4 goto L43\l"];
+    "main_B14" [shape=box, fontname="Consolas", label="B14\lmsg = \"\"\lif k == 1 goto L45\l"];
+    "main_B15" [shape=box, fontname="Consolas", label="B15\lif k == 2 goto L46\l"];
+    "main_B16" [shape=box, fontname="Consolas", label="B16\lif k == 3 goto L47\l"];
+    "main_B17" [shape=box, fontname="Consolas", label="B17\lgoto L48\l"];
+    "main_B18" [shape=box, fontname="Consolas", label="B18\lL45:\lmsg = \"one\"\lgoto L44\l"];
+    "main_B19" [shape=box, fontname="Consolas", label="B19\lL46:\lmsg = \"two+\"\l"];
+    "main_B20" [shape=box, fontname="Consolas", label="B20\lL47:\lmsg = concat msg, \"three\"\lgoto L44\l"];
+    "main_B21" [shape=box, fontname="Consolas", label="B21\lL48:\lmsg = \"many\"\l"];
+    "main_B22" [shape=box, fontname="Consolas", label="B22\lL44:\lprint k\lprint \" -> \"\lprint msg\lprintln\lk = k + 1\lgoto L41\l"];
+    "main_B23" [shape=box, fontname="Consolas", label="B23\lL43:\lch = 'A'\labc = \"\"\l"];
+    "main_B24" [shape=box, fontname="Consolas", label="B24\lL49:\lif ch > 'E' goto L50\l"];
+    "main_B25" [shape=box, fontname="Consolas", label="B25\lt15 = (TEXT) ch\labc = concat abc, t15\lt16 = (NUM) ch\lt17 = t16 + 1\lch = (LETTER) t17\lgoto L49\l"];
+    "main_B26" [shape=box, fontname="Consolas", label="B26\lL50:\lprint \"letters: \"\lprint abc\lprint \", code of 'Z' = \"\lprint 90\lprintln\lprint \"inner x = \"\lprint 2\lprintln\lprint \"outer x = \"\lprint 1\lprintln\lprint \"2.5^3 = \"\lparam 2.5\lparam 3\lt19 = call power, 2\lprint t19\lprint \", 7/2 = \"\lprint 3\lprint \", 7.0/2 = \"\lprint 3.5\lprint \", -7 % 3 = \"\lprint -1\lprintln\lparam 97\lt25 = call isPrime, 1\lifFalse t25 goto L51\l"];
+    "main_B27" [shape=box, fontname="Consolas", label="B27\lparam 91\lt26 = call isPrime, 1\lif t26 goto L51\l"];
+    "main_B28" [shape=box, fontname="Consolas", label="B28\lp = TRUE\lgoto L52\l"];
+    "main_B29" [shape=box, fontname="Consolas", label="B29\lL51:\lp = FALSE\l"];
+    "main_B30" [shape=box, fontname="Consolas", label="B30\lL52:\lprint \"97 prime and 91 not prime: \"\lprint p\lprintln\lreturn\l"];
+    "main_B0" -> "main_B1";
+    "main_B1" -> "main_B5";
+    "main_B1" -> "main_B2";
+    "main_B2" -> "main_B4";
+    "main_B2" -> "main_B3";
+    "main_B3" -> "main_B4";
+    "main_B4" -> "main_B1";
+    "main_B5" -> "main_B6";
+    "main_B6" -> "main_B12";
+    "main_B6" -> "main_B7";
+    "main_B7" -> "main_B8";
+    "main_B8" -> "main_B11";
+    "main_B8" -> "main_B9";
+    "main_B9" -> "main_B11";
+    "main_B9" -> "main_B10";
+    "main_B10" -> "main_B8";
+    "main_B11" -> "main_B6";
+    "main_B12" -> "main_B13";
+    "main_B13" -> "main_B23";
+    "main_B13" -> "main_B14";
+    "main_B14" -> "main_B18";
+    "main_B14" -> "main_B15";
+    "main_B15" -> "main_B19";
+    "main_B15" -> "main_B16";
+    "main_B16" -> "main_B20";
+    "main_B16" -> "main_B17";
+    "main_B17" -> "main_B21";
+    "main_B18" -> "main_B22";
+    "main_B19" -> "main_B20";
+    "main_B20" -> "main_B22";
+    "main_B21" -> "main_B22";
+    "main_B22" -> "main_B13";
+    "main_B23" -> "main_B24";
+    "main_B24" -> "main_B26";
+    "main_B24" -> "main_B25";
+    "main_B25" -> "main_B24";
+    "main_B26" -> "main_B29";
+    "main_B26" -> "main_B27";
+    "main_B27" -> "main_B29";
+    "main_B27" -> "main_B28";
+    "main_B28" -> "main_B30";
+    "main_B29" -> "main_B30";
+  }
+}

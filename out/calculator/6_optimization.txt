@@ -1,0 +1,471 @@
+==============================================================================
+  PHASE 6 : CODE OPTIMIZATION
+==============================================================================
+
+--- 6.1 Basic blocks and control-flow graph of the ORIGINAL code ------------
+  Leaders: (1) the first instruction, (2) every jump target (label), (3) every instruction after a jump
+  or return.  A block runs from a leader up to (not including) the next leader.
+
+  Function apply: 13 basic blocks
+  B0   (quads 0..1)   pred: {}   succ: {B5,B1}
+          t1 = op
+          if t1 == '+' goto L2
+  B1   (quads 2..2)   pred: {B0}   succ: {B6,B2}
+          if t1 == '-' goto L3
+  B2   (quads 3..3)   pred: {B1}   succ: {B7,B3}
+          if t1 == '*' goto L4
+  B3   (quads 4..4)   pred: {B2}   succ: {B8,B4}
+          if t1 == '/' goto L5
+  B4   (quads 5..5)   pred: {B3}   succ: {B11}
+          goto L6
+  B5   (quads 6..8)   pred: {B0}   succ: {}
+        L2:
+          t2 = a + b
+          return t2
+  B6   (quads 9..11)   pred: {B1}   succ: {}
+        L3:
+          t3 = a - b
+          return t3
+  B7   (quads 12..14)   pred: {B2}   succ: {}
+        L4:
+          t4 = a * b
+          return t4
+  B8   (quads 15..16)   pred: {B3}   succ: {B10,B9}
+        L5:
+          if b != 0.0 goto L7
+  B9   (quads 17..19)   pred: {B8}   succ: {}
+          print "  cannot divide by zero, result set to 0"
+          println
+          return 0.0
+  B10   (quads 20..22)   pred: {B8}   succ: {}
+        L7:
+          t5 = a / b
+          return t5
+  B11   (quads 23..28)   pred: {B4}   succ: {}
+        L6:
+          print "  unknown operator '"
+          print op
+          print "'"
+          println
+          return 0.0
+  B12   (quads 29..30)   pred: {}   succ: {}
+        L1:
+          return
+
+  Function main: 14 basic blocks
+  B0   (quads 0..11)   pred: {}   succ: {B1}
+          name = ""
+          print "What is your name?"
+          println
+          read name
+          print "Hello, "
+          print name
+          print "! How many calculations?"
+          println
+          n = 0
+          read n
+          total = 0.0
+          i = 1
+  B1   (quads 12..13)   pred: {B0,B3}   succ: {B4,B2}
+        L8:
+          if i > n goto L10
+  B2   (quads 14..37)   pred: {B1}   succ: {B3}
+          a = 0.0
+          b = 0.0
+          op = '\0'
+          print "Calculation "
+          print i
+          print ": enter  number operator number"
+          println
+          read a
+          read op
+          read b
+          param a
+          param op
+          param b
+          r = call apply, 3
+          print "  "
+          print a
+          print " "
+          print op
+          print " "
+          print b
+          print " = "
+          print r
+          println
+          total = total + r
+  B3   (quads 38..40)   pred: {B2}   succ: {B1}
+        L9:
+          i = i + 1
+          goto L8
+  B4   (quads 41..47)   pred: {B1}   succ: {B5}
+        L10:
+          print "Sum of all results = "
+          print total
+          println
+          print "Enter 3 marks:"
+          println
+          j = 0
+  B5   (quads 48..49)   pred: {B4,B7}   succ: {B8,B6}
+        L11:
+          if j >= 3 goto L13
+  B6   (quads 50..52)   pred: {B5}   succ: {B7}
+          t1 = j * 4
+          read t2
+          marks[t1] = t2
+  B7   (quads 53..55)   pred: {B6}   succ: {B5}
+        L12:
+          j = j + 1
+          goto L11
+  B8   (quads 56..58)   pred: {B5}   succ: {B9}
+        L13:
+          best = marks[0]
+          j.1 = 1
+  B9   (quads 59..60)   pred: {B8,B12}   succ: {B13,B10}
+        L14:
+          if j.1 >= 3 goto L16
+  B10   (quads 61..63)   pred: {B9}   succ: {B12,B11}
+          t3 = j.1 * 4
+          t4 = marks[t3]
+          if t4 <= best goto L17
+  B11   (quads 64..65)   pred: {B10}   succ: {B12}
+          t5 = j.1 * 4
+          best = marks[t5]
+  B12   (quads 66..69)   pred: {B10,B11}   succ: {B9}
+        L17:
+        L15:
+          j.1 = j.1 + 1
+          goto L14
+  B13   (quads 70..74)   pred: {B9}   succ: {}
+        L16:
+          print "Best mark = "
+          print best
+          println
+          return
+
+
+--- 6.2 DAG representation of the basic blocks (original code) --------------
+  main / B10:
+      n0:   leaf j.10               
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t3
+      n3:   leaf marks0             
+      n4:   [=[]] n3, n2             labels: t4
+      n5:   leaf best0              
+      n6:   [if<=] n4, n5            labels: goto L17
+
+  main / B11:
+      n0:   leaf j.10               
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t5
+      n3:   leaf marks0             
+      n4:   [=[]] n3, n2             labels: best
+
+  (leaf x0 = initial value of x on entry to the block; 'labels' = names holding the node's value at
+   the end of the block.  A node with several labels, or reached twice, is a common subexpression.)
+
+--- 6.3 Loops (dominators and back edges) -----------------------------------
+  [main] natural loop: header B1, blocks {B1, B2}, back edge B2 -> B1
+  [main] natural loop: header B4, blocks {B4, B5}, back edge B5 -> B4
+  [main] natural loop: header B7, blocks {B7, B8, B9, B10}, back edge B10 -> B7
+
+--- 6.4 Optimisations applied (each change shown as  before  =>  after) -----
+
+  [1] Constant folding & algebraic simplification   (2 changes)
+  Operations whose operands are constants are evaluated at compile time (4 * 8 => 32), identities such as
+  x+0, x*1, x*0, x-x are simplified, and conditional jumps on constant conditions become 'goto' or vanish.
+      [main] line 43: t7 = 0 * 4                     =>  t7 = 0
+      [main] line 45: t8 = 1 * 4                     =>  t8 = 4
+
+  [2] Constant propagation (global)   (2 changes)
+  Iterative forward data-flow analysis over the CFG with the lattice UNDEF > CONST c > NAC.  Uses of a
+  variable whose value is the same constant on every path are replaced by that constant (enables folding).
+      [main] line 43: t7 = j * 4                     =>  t7 = 0 * 4
+      [main] line 45: t8 = j.1 * 4                   =>  t8 = 1 * 4
+
+  [3] Copy propagation (global)   (9 changes)
+  Available-copies analysis: after 'x = y', later uses of x are replaced by y while neither x nor y is
+  redefined on any path; the copy then often becomes dead.
+      [apply] line 8: if t1 == '+' goto L2           =>  if op == '+' goto L2
+      [apply] line 9: if t1 == '-' goto L3           =>  if op == '-' goto L3
+      [apply] line 10: if t1 == '*' goto L4           =>  if op == '*' goto L4
+      [apply] line 11: if t1 == '/' goto L5           =>  if op == '/' goto L5
+      [main] line 45: t4 = marks[t3]                 =>  t4 = marks[t6]
+      [main] line 45: best = marks[t5]               =>  best = marks[t6]
+      [main] line 43: marks[t1] = t2                 =>  marks[t7] = t2
+      [main] line 45: t4 = marks[t6]                 =>  t4 = marks[t8]
+      [main] line 45: best = marks[t6]               =>  best = marks[t8]
+
+  [4] Common subexpression elimination (local, DAG-based)   (0 changes)
+  Each basic block is turned into a DAG (value numbering).  If an expression node already exists and its
+  value is still held by some name, the recomputation is replaced by a copy from that name.
+      (no opportunity in this program)
+
+  [5] Common subexpression elimination (global, available expressions)   (1 change)
+  Available-expressions analysis across blocks: an expression computed on every path to a point (and not
+  killed) is saved in a new temporary at each computation and reused instead of recomputed.
+      [main] line 45: t5 = j.1 * 4                   =>  t5 = t6   (value saved in t6 at: t3 = j.1 * 4)
+
+  [6] Dead-code elimination (liveness)   (10 changes)
+  Backward live-variable analysis; an assignment whose target is never used afterwards (and has no side
+  effect) is deleted.  Repeated until nothing changes.
+      [apply] line 7: t1 = op                        =>  (removed: 't1' is never used afterwards)
+      [main] line 28: n = 0                          =>  (removed: 'n' is never used afterwards)
+      [main] line 24: name = ""                      =>  (removed: 'name' is never used afterwards)
+      [main] line 33: op = '\0'                      =>  (removed: 'op' is never used afterwards)
+      [main] line 32: b = 0.0                        =>  (removed: 'b' is never used afterwards)
+      [main] line 32: a = 0.0                        =>  (removed: 'a' is never used afterwards)
+      [main] line 45: t3 = t6                        =>  (removed: 't3' is never used afterwards)
+      [main] line 45: t5 = t6                        =>  (removed: 't5' is never used afterwards)
+      [main] line 43: t1 = t7                        =>  (removed: 't1' is never used afterwards)
+      [main] line 45: t6 = t8                        =>  (removed: 't6' is never used afterwards)
+
+  [7] Unreachable code & jump optimization   (1 change)
+  Blocks not reachable from the entry are removed; jumps to jumps are threaded; 'if c goto L1; goto L2; L1:'
+  becomes 'ifNot c goto L2'; jumps to the next instruction and unused labels are deleted.
+      [apply] line 19: return                         =>  (removed: unreachable code)
+
+  [8] Loop-invariant code motion   (0 changes)
+  Natural loops are found from back edges (n -> h where h dominates n).  Computations whose operands do not
+  change inside the loop are moved to a new preheader block, so they run once instead of every iteration.
+      (no opportunity in this program)
+
+  [9] Strength reduction of induction variables   (2 changes)
+  For a basic induction variable i (i = i +/- c only) a derived value t = i * k is replaced by a new
+  variable s initialised to i*k in the preheader and increased by c*k next to every update of i:
+  an expensive multiplication per iteration becomes an addition.
+      [main] line 43: t1 = j * 4             =>  t1 = t7   (t7 = j*4 kept up to date with 't7 = t7 +/- 4*step' after each update of j)
+      [main] line 45: t6 = j.1 * 4           =>  t6 = t8   (t8 = j.1*4 kept up to date with 't8 = t8 +/- 4*step' after each update of j.1)
+
+  [10] Machine-dependent optimisation: peephole optimisation of the target code (Phase 7).
+  Global optimisation = the data-flow based passes above (constant/copy propagation, global CSE,
+  liveness-based dead-code elimination, loop optimisation), iterated 7 rounds to a fixed point.
+
+--- 6.5 Optimized three-address code ----------------------------------------
+FUNCTION apply(a, op, b)   returns REAL
+     1:   if op == '+' goto L2
+     2:   if op == '-' goto L3
+     3:   if op == '*' goto L4
+     4:   if op == '/' goto L5
+     5:   goto L6
+  L2:
+     6:   t2 = a + b
+     7:   return t2
+  L3:
+     8:   t3 = a - b
+     9:   return t3
+  L4:
+    10:   t4 = a * b
+    11:   return t4
+  L5:
+    12:   if b != 0.0 goto L7
+    13:   print "  cannot divide by zero, result set to 0"
+    14:   println
+    15:   return 0.0
+  L7:
+    16:   t5 = a / b
+    17:   return t5
+  L6:
+    18:   print "  unknown operator '"
+    19:   print op
+    20:   print "'"
+    21:   println
+    22:   return 0.0
+END apply
+
+FUNCTION main()   returns VOID
+     1:   print "What is your name?"
+     2:   println
+     3:   read name
+     4:   print "Hello, "
+     5:   print name
+     6:   print "! How many calculations?"
+     7:   println
+     8:   read n
+     9:   total = 0.0
+    10:   i = 1
+  L8:
+    11:   if i > n goto L10
+    12:   print "Calculation "
+    13:   print i
+    14:   print ": enter  number operator number"
+    15:   println
+    16:   read a
+    17:   read op
+    18:   read b
+    19:   param a
+    20:   param op
+    21:   param b
+    22:   r = call apply, 3
+    23:   print "  "
+    24:   print a
+    25:   print " "
+    26:   print op
+    27:   print " "
+    28:   print b
+    29:   print " = "
+    30:   print r
+    31:   println
+    32:   total = total + r
+    33:   i = i + 1
+    34:   goto L8
+  L10:
+    35:   print "Sum of all results = "
+    36:   print total
+    37:   println
+    38:   print "Enter 3 marks:"
+    39:   println
+    40:   j = 0
+    41:   t7 = 0
+  L11:
+    42:   if j >= 3 goto L13
+    43:   read t2
+    44:   marks[t7] = t2
+    45:   j = j + 1
+    46:   t7 = t7 + 4
+    47:   goto L11
+  L13:
+    48:   best = marks[0]
+    49:   j.1 = 1
+    50:   t8 = 4
+  L14:
+    51:   if j.1 >= 3 goto L16
+    52:   t4 = marks[t8]
+    53:   if t4 <= best goto L17
+    54:   best = marks[t8]
+  L17:
+    55:   j.1 = j.1 + 1
+    56:   t8 = t8 + 4
+    57:   goto L14
+  L16:
+    58:   print "Best mark = "
+    59:   print best
+    60:   println
+    61:   return
+END main
+
+
+--- 6.6 Original vs optimized, side by side ---------------------------------
+
+  FUNCTION apply
+  ORIGINAL  (31 lines)                          | OPTIMIZED  (28 lines)
+  ----------------------------------------------+----------------------------------------------
+      t1 = op                                   |     if op == '+' goto L2
+      if t1 == '+' goto L2                      |     if op == '-' goto L3
+      if t1 == '-' goto L3                      |     if op == '*' goto L4
+      if t1 == '*' goto L4                      |     if op == '/' goto L5
+      if t1 == '/' goto L5                      |     goto L6
+      goto L6                                   | L2:
+  L2:                                           |     t2 = a + b
+      t2 = a + b                                |     return t2
+      return t2                                 | L3:
+  L3:                                           |     t3 = a - b
+      t3 = a - b                                |     return t3
+      return t3                                 | L4:
+  L4:                                           |     t4 = a * b
+      t4 = a * b                                |     return t4
+      return t4                                 | L5:
+  L5:                                           |     if b != 0.0 goto L7
+      if b != 0.0 goto L7                       |     print "  cannot divide by zero, result set to 0"
+      print "  cannot divide by zero, result... |     println
+      println                                   |     return 0.0
+      return 0.0                                | L7:
+  L7:                                           |     t5 = a / b
+      t5 = a / b                                |     return t5
+      return t5                                 | L6:
+  L6:                                           |     print "  unknown operator '"
+      print "  unknown operator '"              |     print op
+      print op                                  |     print "'"
+      print "'"                                 |     println
+      println                                   |     return 0.0
+      return 0.0                                | 
+  L1:                                           | 
+      return                                    | 
+
+  FUNCTION main
+  ORIGINAL  (75 lines)                          | OPTIMIZED  (68 lines)
+  ----------------------------------------------+----------------------------------------------
+      name = ""                                 |     print "What is your name?"
+      print "What is your name?"                |     println
+      println                                   |     read name
+      read name                                 |     print "Hello, "
+      print "Hello, "                           |     print name
+      print name                                |     print "! How many calculations?"
+      print "! How many calculations?"          |     println
+      println                                   |     read n
+      n = 0                                     |     total = 0.0
+      read n                                    |     i = 1
+      total = 0.0                               | L8:
+      i = 1                                     |     if i > n goto L10
+  L8:                                           |     print "Calculation "
+      if i > n goto L10                         |     print i
+      a = 0.0                                   |     print ": enter  number operator number"
+      b = 0.0                                   |     println
+      op = '\0'                                 |     read a
+      print "Calculation "                      |     read op
+      print i                                   |     read b
+      print ": enter  number operator number"   |     param a
+      println                                   |     param op
+      read a                                    |     param b
+      read op                                   |     r = call apply, 3
+      read b                                    |     print "  "
+      param a                                   |     print a
+      param op                                  |     print " "
+      param b                                   |     print op
+      r = call apply, 3                         |     print " "
+      print "  "                                |     print b
+      print a                                   |     print " = "
+      print " "                                 |     print r
+      print op                                  |     println
+      print " "                                 |     total = total + r
+      print b                                   |     i = i + 1
+      print " = "                               |     goto L8
+      print r                                   | L10:
+      println                                   |     print "Sum of all results = "
+      total = total + r                         |     print total
+  L9:                                           |     println
+      i = i + 1                                 |     print "Enter 3 marks:"
+      goto L8                                   |     println
+  L10:                                          |     j = 0
+      print "Sum of all results = "             |     t7 = 0
+      print total                               | L11:
+      println                                   |     if j >= 3 goto L13
+      print "Enter 3 marks:"                    |     read t2
+      println                                   |     marks[t7] = t2
+      j = 0                                     |     j = j + 1
+  L11:                                          |     t7 = t7 + 4
+      if j >= 3 goto L13                        |     goto L11
+      t1 = j * 4                                | L13:
+      read t2                                   |     best = marks[0]
+      marks[t1] = t2                            |     j.1 = 1
+  L12:                                          |     t8 = 4
+      j = j + 1                                 | L14:
+      goto L11                                  |     if j.1 >= 3 goto L16
+  L13:                                          |     t4 = marks[t8]
+      best = marks[0]                           |     if t4 <= best goto L17
+      j.1 = 1                                   |     best = marks[t8]
+  L14:                                          | L17:
+      if j.1 >= 3 goto L16                      |     j.1 = j.1 + 1
+      t3 = j.1 * 4                              |     t8 = t8 + 4
+      t4 = marks[t3]                            |     goto L14
+      if t4 <= best goto L17                    | L16:
+      t5 = j.1 * 4                              |     print "Best mark = "
+      best = marks[t5]                          |     print best
+  L17:                                          |     println
+  L15:                                          |     return
+      j.1 = j.1 + 1                             | 
+      goto L14                                  | 
+  L16:                                          | 
+      print "Best mark = "                      | 
+      print best                                | 
+      println                                   | 
+      return                                    | 
+
+--- 6.7 Summary -------------------------------------------------------------
++----------+------------+-----------+--------+---------------+--------------+
+| function | TAC before | TAC after | saved  | blocks before | blocks after |
++----------+------------+-----------+--------+---------------+--------------+
+| apply    | 24         | 22        | 2      | 13            | 12           |
+| main     | 65         | 61        | 4      | 14            | 12           |
+| TOTAL    | 89         | 83        | 6 (6%) |               |              |
++----------+------------+-----------+--------+---------------+--------------+

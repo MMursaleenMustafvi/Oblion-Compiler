@@ -1,0 +1,283 @@
+==============================================================================
+  PHASE 5 : INTERMEDIATE CODE GENERATION  (three-address code)
+==============================================================================
+  Instruction forms:  x = y op z | x = op y | x = y | x = a[i] | a[i] = y | goto L | if x relop y goto L |
+  if x goto L | ifFalse x goto L | param x | param &a | x = call f, n | return [x] | read x | print x | println
+  Arrays: element offset = index * width  (NUM 4, REAL 8, LETTER 1, FLAG 1, TEXT 8 bytes).
+  Booleans in conditions use jumping (short-circuit) code; CHOOSE becomes a sequence of tests.
+
+--- 5.1 Three-address code --------------------------------------------------
+FUNCTION apply(a, op, b)   returns REAL
+     1:   t1 = op
+     2:   if t1 == '+' goto L2
+     3:   if t1 == '-' goto L3
+     4:   if t1 == '*' goto L4
+     5:   if t1 == '/' goto L5
+     6:   goto L6
+  L2:
+     7:   t2 = a + b
+     8:   return t2
+  L3:
+     9:   t3 = a - b
+    10:   return t3
+  L4:
+    11:   t4 = a * b
+    12:   return t4
+  L5:
+    13:   if b != 0.0 goto L7
+    14:   print "  cannot divide by zero, result set to 0"
+    15:   println
+    16:   return 0.0
+  L7:
+    17:   t5 = a / b
+    18:   return t5
+  L6:
+    19:   print "  unknown operator '"
+    20:   print op
+    21:   print "'"
+    22:   println
+    23:   return 0.0
+  L1:
+    24:   return
+END apply
+
+FUNCTION main()   returns VOID
+     1:   name = ""
+     2:   print "What is your name?"
+     3:   println
+     4:   read name
+     5:   print "Hello, "
+     6:   print name
+     7:   print "! How many calculations?"
+     8:   println
+     9:   n = 0
+    10:   read n
+    11:   total = 0.0
+    12:   i = 1
+  L8:
+    13:   if i > n goto L10
+    14:   a = 0.0
+    15:   b = 0.0
+    16:   op = '\0'
+    17:   print "Calculation "
+    18:   print i
+    19:   print ": enter  number operator number"
+    20:   println
+    21:   read a
+    22:   read op
+    23:   read b
+    24:   param a
+    25:   param op
+    26:   param b
+    27:   r = call apply, 3
+    28:   print "  "
+    29:   print a
+    30:   print " "
+    31:   print op
+    32:   print " "
+    33:   print b
+    34:   print " = "
+    35:   print r
+    36:   println
+    37:   total = total + r
+  L9:
+    38:   i = i + 1
+    39:   goto L8
+  L10:
+    40:   print "Sum of all results = "
+    41:   print total
+    42:   println
+    43:   print "Enter 3 marks:"
+    44:   println
+    45:   j = 0
+  L11:
+    46:   if j >= 3 goto L13
+    47:   t1 = j * 4
+    48:   read t2
+    49:   marks[t1] = t2
+  L12:
+    50:   j = j + 1
+    51:   goto L11
+  L13:
+    52:   best = marks[0]
+    53:   j.1 = 1
+  L14:
+    54:   if j.1 >= 3 goto L16
+    55:   t3 = j.1 * 4
+    56:   t4 = marks[t3]
+    57:   if t4 <= best goto L17
+    58:   t5 = j.1 * 4
+    59:   best = marks[t5]
+  L17:
+  L15:
+    60:   j.1 = j.1 + 1
+    61:   goto L14
+  L16:
+    62:   print "Best mark = "
+    63:   print best
+    64:   println
+    65:   return
+END main
+
+  Total: 89 instructions, 17 labels.
+
+--- 5.2 Quadruples  (op, arg1, arg2, result) --------------------------------
+Function apply
++----+---------+--------------------------------------------+------+--------+--------+
+| #  | op      | arg1                                       | arg2 | result | type   |
++----+---------+--------------------------------------------+------+--------+--------+
+| 0  | =       | op                                         |      | t1     | LETTER |
+| 1  | if==    | t1                                         | '+'  | L2     | LETTER |
+| 2  | if==    | t1                                         | '-'  | L3     | LETTER |
+| 3  | if==    | t1                                         | '*'  | L4     | LETTER |
+| 4  | if==    | t1                                         | '/'  | L5     | LETTER |
+| 5  | goto    |                                            |      | L6     |        |
+| 6  | label   |                                            |      | L2     |        |
+| 7  | +       | a                                          | b    | t2     | REAL   |
+| 8  | return  | t2                                         |      |        | REAL   |
+| 9  | label   |                                            |      | L3     |        |
+| 10 | -       | a                                          | b    | t3     | REAL   |
+| 11 | return  | t3                                         |      |        | REAL   |
+| 12 | label   |                                            |      | L4     |        |
+| 13 | *       | a                                          | b    | t4     | REAL   |
+| 14 | return  | t4                                         |      |        | REAL   |
+| 15 | label   |                                            |      | L5     |        |
+| 16 | if!=    | b                                          | 0.0  | L7     | REAL   |
+| 17 | print   | "  cannot divide by zero, result set to 0" |      |        | TEXT   |
+| 18 | println |                                            |      |        |        |
+| 19 | return  | 0.0                                        |      |        | REAL   |
+| 20 | label   |                                            |      | L7     |        |
+| 21 | /       | a                                          | b    | t5     | REAL   |
+| 22 | return  | t5                                         |      |        | REAL   |
+| 23 | label   |                                            |      | L6     |        |
+| 24 | print   | "  unknown operator '"                     |      |        | TEXT   |
+| 25 | print   | op                                         |      |        | LETTER |
+| 26 | print   | "'"                                        |      |        | TEXT   |
+| 27 | println |                                            |      |        |        |
+| 28 | return  | 0.0                                        |      |        | REAL   |
+| 29 | label   |                                            |      | L1     |        |
+| 30 | return  |                                            |      |        |        |
++----+---------+--------------------------------------------+------+--------+--------+
+
+Function main
++----+---------+-----------------------------------+------+--------+--------+
+| #  | op      | arg1                              | arg2 | result | type   |
++----+---------+-----------------------------------+------+--------+--------+
+| 0  | =       | ""                                |      | name   | TEXT   |
+| 1  | print   | "What is your name?"              |      |        | TEXT   |
+| 2  | println |                                   |      |        |        |
+| 3  | read    |                                   |      | name   | TEXT   |
+| 4  | print   | "Hello, "                         |      |        | TEXT   |
+| 5  | print   | name                              |      |        | TEXT   |
+| 6  | print   | "! How many calculations?"        |      |        | TEXT   |
+| 7  | println |                                   |      |        |        |
+| 8  | =       | 0                                 |      | n      | NUM    |
+| 9  | read    |                                   |      | n      | NUM    |
+| 10 | =       | 0.0                               |      | total  | REAL   |
+| 11 | =       | 1                                 |      | i      | NUM    |
+| 12 | label   |                                   |      | L8     |        |
+| 13 | if>     | i                                 | n    | L10    | NUM    |
+| 14 | =       | 0.0                               |      | a      | REAL   |
+| 15 | =       | 0.0                               |      | b      | REAL   |
+| 16 | =       | '\0'                              |      | op     | LETTER |
+| 17 | print   | "Calculation "                    |      |        | TEXT   |
+| 18 | print   | i                                 |      |        | NUM    |
+| 19 | print   | ": enter  number operator number" |      |        | TEXT   |
+| 20 | println |                                   |      |        |        |
+| 21 | read    |                                   |      | a      | REAL   |
+| 22 | read    |                                   |      | op     | LETTER |
+| 23 | read    |                                   |      | b      | REAL   |
+| 24 | param   | a                                 |      |        | REAL   |
+| 25 | param   | op                                |      |        | LETTER |
+| 26 | param   | b                                 |      |        | REAL   |
+| 27 | call    | apply                             | 3    | r      | REAL   |
+| 28 | print   | "  "                              |      |        | TEXT   |
+| 29 | print   | a                                 |      |        | REAL   |
+| 30 | print   | " "                               |      |        | TEXT   |
+| 31 | print   | op                                |      |        | LETTER |
+| 32 | print   | " "                               |      |        | TEXT   |
+| 33 | print   | b                                 |      |        | REAL   |
+| 34 | print   | " = "                             |      |        | TEXT   |
+| 35 | print   | r                                 |      |        | REAL   |
+| 36 | println |                                   |      |        |        |
+| 37 | +       | total                             | r    | total  | REAL   |
+| 38 | label   |                                   |      | L9     |        |
+| 39 | +       | i                                 | 1    | i      | NUM    |
+| 40 | goto    |                                   |      | L8     |        |
+| 41 | label   |                                   |      | L10    |        |
+| 42 | print   | "Sum of all results = "           |      |        | TEXT   |
+| 43 | print   | total                             |      |        | REAL   |
+| 44 | println |                                   |      |        |        |
+| 45 | print   | "Enter 3 marks:"                  |      |        | TEXT   |
+| 46 | println |                                   |      |        |        |
+| 47 | =       | 0                                 |      | j      | NUM    |
+| 48 | label   |                                   |      | L11    |        |
+| 49 | if>=    | j                                 | 3    | L13    | NUM    |
+| 50 | *       | j                                 | 4    | t1     | NUM    |
+| 51 | read    |                                   |      | t2     | NUM    |
+| 52 | []=     | t1                                | t2   | marks  | NUM    |
+| 53 | label   |                                   |      | L12    |        |
+| 54 | +       | j                                 | 1    | j      | NUM    |
+| 55 | goto    |                                   |      | L11    |        |
+| 56 | label   |                                   |      | L13    |        |
+| 57 | =[]     | marks                             | 0    | best   | NUM    |
+| 58 | =       | 1                                 |      | j.1    | NUM    |
+| 59 | label   |                                   |      | L14    |        |
+| 60 | if>=    | j.1                               | 3    | L16    | NUM    |
+| 61 | *       | j.1                               | 4    | t3     | NUM    |
+| 62 | =[]     | marks                             | t3   | t4     | NUM    |
+| 63 | if<=    | t4                                | best | L17    | NUM    |
+| 64 | *       | j.1                               | 4    | t5     | NUM    |
+| 65 | =[]     | marks                             | t5   | best   | NUM    |
+| 66 | label   |                                   |      | L17    |        |
+| 67 | label   |                                   |      | L15    |        |
+| 68 | +       | j.1                               | 1    | j.1    | NUM    |
+| 69 | goto    |                                   |      | L14    |        |
+| 70 | label   |                                   |      | L16    |        |
+| 71 | print   | "Best mark = "                    |      |        | TEXT   |
+| 72 | print   | best                              |      |        | NUM    |
+| 73 | println |                                   |      |        |        |
+| 74 | return  |                                   |      |        |        |
++----+---------+-----------------------------------+------+--------+--------+
+
+
+--- 5.3 Triples for function apply  (results referenced by position) --------
++------+---------+--------------------------------------------+-----------+
+| #    | op      | arg1                                       | arg2      |
++------+---------+--------------------------------------------+-----------+
+| (0)  | =       | t1                                         | op        |
+| (1)  | if==    | (0)                                        | '+' -> L2 |
+| (2)  | if==    | (0)                                        | '-' -> L3 |
+| (3)  | if==    | (0)                                        | '*' -> L4 |
+| (4)  | if==    | (0)                                        | '/' -> L5 |
+| (5)  | goto    |                                            | L6        |
+| (6)  | +       | a                                          | b         |
+| (7)  | return  | (6)                                        |           |
+| (8)  | -       | a                                          | b         |
+| (9)  | return  | (8)                                        |           |
+| (10) | *       | a                                          | b         |
+| (11) | return  | (10)                                       |           |
+| (12) | if!=    | b                                          | 0.0 -> L7 |
+| (13) | print   | "  cannot divide by zero, result set to 0" |           |
+| (14) | println |                                            |           |
+| (15) | return  | 0.0                                        |           |
+| (16) | /       | a                                          | b         |
+| (17) | return  | (16)                                       |           |
+| (18) | print   | "  unknown operator '"                     |           |
+| (19) | print   | op                                         |           |
+| (20) | print   | "'"                                        |           |
+| (21) | println |                                            |           |
+| (22) | return  | 0.0                                        |           |
+| (23) | return  |                                            |           |
++------+---------+--------------------------------------------+-----------+
+
+--- 5.4 Translation-scheme actions applied (labels chosen for each construct) --
+  line 12: S -> IF (B) S1   B.false = L7
+  line 7: CHOOSE -> test sequence 'if t == c goto Lc', 5 clause(s), exit = L1
+  line 31: S -> FOR (I; B; U) S1   test = L8, continue = L9, B.false = L10
+  line 41: array marks[3] width 4 -> 0 element store(s)  a[i*w] = e
+  line 43: S -> FOR (I; B; U) S1   test = L11, continue = L12, B.false = L13
+  line 45: S -> IF (B) S1   B.false = L17
+  line 45: S -> FOR (I; B; U) S1   test = L14, continue = L15, B.false = L16
+
+  Instruction mix:  *=4  +=5  -=1  /=1  ==10  =[]=3  []==1  call=1  goto=4  if relop goto=9  label=17  param=3  print=24  println=9  read=6  return=8

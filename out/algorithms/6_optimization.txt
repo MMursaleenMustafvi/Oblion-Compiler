@@ -1,0 +1,1392 @@
+==============================================================================
+  PHASE 6 : CODE OPTIMIZATION
+==============================================================================
+
+--- 6.1 Basic blocks and control-flow graph of the ORIGINAL code ------------
+  Leaders: (1) the first instruction, (2) every jump target (label), (3) every instruction after a jump
+  or return.  A block runs from a leader up to (not including) the next leader.
+
+  Function fib: 3 basic blocks
+  B0   (quads 0..1)   pred: {}   succ: {B2,B1}
+          calls = calls + 1
+          if n >= 2 goto L1
+  B1   (quads 2..2)   pred: {B0}   succ: {}
+          return n
+  B2   (quads 3..11)   pred: {B0}   succ: {}
+        L1:
+          t1 = n - 1
+          param t1
+          t2 = call fib, 1
+          t3 = n - 2
+          param t3
+          t4 = call fib, 1
+          t5 = t2 + t4
+          return t5
+
+  Function gcd: 3 basic blocks
+  B0   (quads 0..1)   pred: {B1}   succ: {B2,B1}
+        L2:
+          if b == 0 goto L3
+  B1   (quads 2..5)   pred: {B0}   succ: {B0}
+          t = a % b
+          a = b
+          b = t
+          goto L2
+  B2   (quads 6..7)   pred: {B0}   succ: {}
+        L3:
+          return a
+
+  Function bubbleSort: 11 basic blocks
+  B0   (quads 0..0)   pred: {}   succ: {B1}
+          i = 0
+  B1   (quads 1..3)   pred: {B0,B9}   succ: {B10,B2}
+        L4:
+          t1 = n - 1
+          if i >= t1 goto L6
+  B2   (quads 4..5)   pred: {B1}   succ: {B3}
+          swapped = FALSE
+          j = 0
+  B3   (quads 6..9)   pred: {B2,B6}   succ: {B7,B4}
+        L7:
+          t2 = n - 1
+          t3 = t2 - i
+          if j >= t3 goto L9
+  B4   (quads 10..15)   pred: {B3}   succ: {B6,B5}
+          t4 = j * 4
+          t5 = v[t4]
+          t6 = j + 1
+          t7 = t6 * 4
+          t8 = v[t7]
+          if t5 <= t8 goto L10
+  B5   (quads 16..26)   pred: {B4}   succ: {B6}
+          t9 = j * 4
+          tmp = v[t9]
+          t10 = j * 4
+          t11 = j + 1
+          t12 = t11 * 4
+          t13 = v[t12]
+          v[t10] = t13
+          t14 = j + 1
+          t15 = t14 * 4
+          v[t15] = tmp
+          swapped = TRUE
+  B6   (quads 27..30)   pred: {B4,B5}   succ: {B3}
+        L10:
+        L8:
+          j = j + 1
+          goto L7
+  B7   (quads 31..32)   pred: {B3}   succ: {B9,B8}
+        L9:
+          if swapped goto L11
+  B8   (quads 33..33)   pred: {B7}   succ: {B10}
+          goto L6
+  B9   (quads 34..37)   pred: {B7}   succ: {B1}
+        L11:
+        L5:
+          i = i + 1
+          goto L4
+  B10   (quads 38..39)   pred: {B1,B8}   succ: {}
+        L6:
+          return
+
+  Function binarySearch: 9 basic blocks
+  B0   (quads 0..1)   pred: {}   succ: {B1}
+          lo = 0
+          hi = n - 1
+  B1   (quads 2..3)   pred: {B0,B7}   succ: {B8,B2}
+        L12:
+          if lo > hi goto L13
+  B2   (quads 4..8)   pred: {B1}   succ: {B4,B3}
+          t1 = lo + hi
+          mid = t1 / 2
+          t2 = mid * 4
+          t3 = v[t2]
+          if t3 != key goto L14
+  B3   (quads 9..9)   pred: {B2}   succ: {}
+          return mid
+  B4   (quads 10..13)   pred: {B2}   succ: {B6,B5}
+        L14:
+          t4 = mid * 4
+          t5 = v[t4]
+          if t5 >= key goto L15
+  B5   (quads 14..15)   pred: {B4}   succ: {B7}
+          lo = mid + 1
+          goto L16
+  B6   (quads 16..17)   pred: {B4}   succ: {B7}
+        L15:
+          hi = mid - 1
+  B7   (quads 18..19)   pred: {B5,B6}   succ: {B1}
+        L16:
+          goto L12
+  B8   (quads 20..22)   pred: {B1}   succ: {}
+        L13:
+          t6 = - 1
+          return t6
+
+  Function join: 7 basic blocks
+  B0   (quads 0..1)   pred: {}   succ: {B1}
+          s = "["
+          i = 0
+  B1   (quads 2..3)   pred: {B0,B5}   succ: {B6,B2}
+        L17:
+          if i >= n goto L19
+  B2   (quads 4..4)   pred: {B1}   succ: {B4,B3}
+          if i <= 0 goto L20
+  B3   (quads 5..5)   pred: {B2}   succ: {B4}
+          s = concat s, ", "
+  B4   (quads 6..10)   pred: {B2,B3}   succ: {B5}
+        L20:
+          t1 = i * 4
+          t2 = v[t1]
+          t3 = (TEXT) t2
+          s = concat s, t3
+  B5   (quads 11..13)   pred: {B4}   succ: {B1}
+        L18:
+          i = i + 1
+          goto L17
+  B6   (quads 14..16)   pred: {B1}   succ: {}
+        L19:
+          t4 = concat s, "]"
+          return t4
+
+  Function isPrime: 8 basic blocks
+  B0   (quads 0..0)   pred: {}   succ: {B2,B1}
+          if n >= 2 goto L21
+  B1   (quads 1..1)   pred: {B0}   succ: {}
+          return FALSE
+  B2   (quads 2..3)   pred: {B0}   succ: {B3}
+        L21:
+          d = 2
+  B3   (quads 4..6)   pred: {B2,B6}   succ: {B7,B4}
+        L22:
+          t1 = d * d
+          if t1 > n goto L24
+  B4   (quads 7..8)   pred: {B3}   succ: {B6,B5}
+          t2 = n % d
+          if t2 != 0 goto L25
+  B5   (quads 9..9)   pred: {B4}   succ: {}
+          return FALSE
+  B6   (quads 10..13)   pred: {B4}   succ: {B3}
+        L25:
+        L23:
+          d = d + 1
+          goto L22
+  B7   (quads 14..15)   pred: {B3}   succ: {}
+        L24:
+          return TRUE
+
+  Function power: 6 basic blocks
+  B0   (quads 0..1)   pred: {}   succ: {B1}
+          r = 1.0
+          i = 0
+  B1   (quads 2..3)   pred: {B0,B4}   succ: {B3,B2}
+        L26:
+          if e != 0 goto L29
+  B2   (quads 4..4)   pred: {B1}   succ: {B5}
+          goto L28
+  B3   (quads 5..7)   pred: {B1}   succ: {B4}
+        L29:
+          r = r * base
+          i = i + 1
+  B4   (quads 8..9)   pred: {B3}   succ: {B1,B5}
+        L27:
+          if i < e goto L26
+  B5   (quads 10..11)   pred: {B2,B4}   succ: {}
+        L28:
+          return r
+
+  Function main: 36 basic blocks
+  B0   (quads 0..53)   pred: {}   succ: {B1}
+          calls = 0
+          data[0] = 42
+          data[4] = 7
+          data[8] = 19
+          data[12] = 3
+          data[16] = 88
+          data[20] = 21
+          data[24] = 5
+          data[28] = 64
+          print "before: "
+          param &data
+          param 8
+          t1 = call join, 2
+          print t1
+          println
+          param &data
+          param 8
+          call bubbleSort, 2
+          print "after:  "
+          param &data
+          param 8
+          t2 = call join, 2
+          print t2
+          println
+          print "index of 21 = "
+          param &data
+          param 8
+          param 21
+          t3 = call binarySearch, 3
+          print t3
+          print ", index of 50 = "
+          param &data
+          param 8
+          param 50
+          t4 = call binarySearch, 3
+          print t4
+          println
+          print "fib(15) = "
+          param 15
+          t5 = call fib, 1
+          print t5
+          print " using "
+          print calls
+          print " calls"
+          println
+          print "gcd(84, 36) = "
+          param 84
+          param 36
+          t6 = call gcd, 2
+          print t6
+          println
+          primes = ""
+          count = 0
+          n = 2
+  B1   (quads 54..55)   pred: {B0,B5}   succ: {B6,B2}
+        L30:
+          if count >= 10 goto L32
+  B2   (quads 56..58)   pred: {B1}   succ: {B4,B3}
+          param n
+          t7 = call isPrime, 1
+          if t7 goto L33
+  B3   (quads 59..59)   pred: {B2}   succ: {B5}
+          goto L31
+  B4   (quads 60..64)   pred: {B2}   succ: {B5}
+        L33:
+          t8 = (TEXT) n
+          t9 = concat primes, t8
+          primes = concat t9, " "
+          count = count + 1
+  B5   (quads 65..67)   pred: {B3,B4}   succ: {B1}
+        L31:
+          n = n + 1
+          goto L30
+  B6   (quads 68..72)   pred: {B1}   succ: {B7}
+        L32:
+          print "first 10 primes: "
+          print primes
+          println
+          r = 1
+  B7   (quads 73..74)   pred: {B6,B15}   succ: {B16,B8}
+        L34:
+          if r > 4 goto L36
+  B8   (quads 75..76)   pred: {B7}   succ: {B9}
+          row = ""
+          c = 1
+  B9   (quads 77..78)   pred: {B8,B13}   succ: {B14,B10}
+        L37:
+          if c > 10 goto L39
+  B10   (quads 79..80)   pred: {B9}   succ: {B12,B11}
+          t10 = r * 2
+          if c <= t10 goto L40
+  B11   (quads 81..81)   pred: {B10}   succ: {B14}
+          goto L39
+  B12   (quads 82..86)   pred: {B10}   succ: {B13}
+        L40:
+          t11 = r * c
+          t12 = (TEXT) t11
+          t13 = concat row, t12
+          row = concat t13, "\t"
+  B13   (quads 87..89)   pred: {B12}   succ: {B9}
+        L38:
+          c = c + 1
+          goto L37
+  B14   (quads 90..92)   pred: {B9,B11}   succ: {B15}
+        L39:
+          print row
+          println
+  B15   (quads 93..95)   pred: {B14}   succ: {B7}
+        L35:
+          r = r + 1
+          goto L34
+  B16   (quads 96..97)   pred: {B7}   succ: {B17}
+        L36:
+          k = 1
+  B17   (quads 98..99)   pred: {B16,B27}   succ: {B28,B18}
+        L41:
+          if k > 4 goto L43
+  B18   (quads 100..102)   pred: {B17}   succ: {B22,B19}
+          msg = ""
+          t14 = k
+          if t14 == 1 goto L45
+  B19   (quads 103..103)   pred: {B18}   succ: {B23,B20}
+          if t14 == 2 goto L46
+  B20   (quads 104..104)   pred: {B19}   succ: {B24,B21}
+          if t14 == 3 goto L47
+  B21   (quads 105..105)   pred: {B20}   succ: {B25}
+          goto L48
+  B22   (quads 106..108)   pred: {B18}   succ: {B26}
+        L45:
+          msg = "one"
+          goto L44
+  B23   (quads 109..110)   pred: {B19}   succ: {B24}
+        L46:
+          msg = "two+"
+  B24   (quads 111..113)   pred: {B20,B23}   succ: {B26}
+        L47:
+          msg = concat msg, "three"
+          goto L44
+  B25   (quads 114..115)   pred: {B21}   succ: {B26}
+        L48:
+          msg = "many"
+  B26   (quads 116..120)   pred: {B22,B24,B25}   succ: {B27}
+        L44:
+          print k
+          print " -> "
+          print msg
+          println
+  B27   (quads 121..123)   pred: {B26}   succ: {B17}
+        L42:
+          k = k + 1
+          goto L41
+  B28   (quads 124..126)   pred: {B17}   succ: {B29}
+        L43:
+          ch = 'A'
+          abc = ""
+  B29   (quads 127..128)   pred: {B28,B30}   succ: {B31,B30}
+        L49:
+          if ch > 'E' goto L50
+  B30   (quads 129..134)   pred: {B29}   succ: {B29}
+          t15 = (TEXT) ch
+          abc = concat abc, t15
+          t16 = (NUM) ch
+          t17 = t16 + 1
+          ch = (LETTER) t17
+          goto L49
+  B31   (quads 135..169)   pred: {B29}   succ: {B34,B32}
+        L50:
+          print "letters: "
+          print abc
+          print ", code of 'Z' = "
+          t18 = (NUM) 'Z'
+          print t18
+          println
+          x = 1
+          x.1 = 2
+          print "inner x = "
+          print x.1
+          println
+          print "outer x = "
+          print x
+          println
+          print "2.5^3 = "
+          param 2.5
+          param 3
+          t19 = call power, 2
+          print t19
+          print ", 7/2 = "
+          t20 = 7 / 2
+          print t20
+          print ", 7.0/2 = "
+          t21 = (REAL) 2
+          t22 = 7.0 / t21
+          print t22
+          print ", -7 % 3 = "
+          t23 = - 7
+          t24 = t23 % 3
+          print t24
+          println
+          param 97
+          t25 = call isPrime, 1
+          ifFalse t25 goto L51
+  B32   (quads 170..172)   pred: {B31}   succ: {B34,B33}
+          param 91
+          t26 = call isPrime, 1
+          if t26 goto L51
+  B33   (quads 173..174)   pred: {B32}   succ: {B35}
+          p = TRUE
+          goto L52
+  B34   (quads 175..176)   pred: {B31,B32}   succ: {B35}
+        L51:
+          p = FALSE
+  B35   (quads 177..181)   pred: {B33,B34}   succ: {}
+        L52:
+          print "97 prime and 91 not prime: "
+          print p
+          println
+          return
+
+
+--- 6.2 DAG representation of the basic blocks (original code) --------------
+  fib / B2:
+      n0:   leaf n0                 
+      n1:   const 1                 
+      n2:   [-] n0, n1               labels: t1
+      n3:   [param] n2              
+      n4:   [call fib]               labels: t2
+      n5:   const 2                 
+      n6:   [-] n0, n5               labels: t3
+      n7:   [param] n6              
+      n8:   [call fib]               labels: t4
+      n9:   [+] n4, n8               labels: t5
+      n10:  [return] n9             
+
+  bubbleSort / B3:
+      n0:   leaf n0                 
+      n1:   const 1                 
+      n2:   [-] n0, n1               labels: t2
+      n3:   leaf i0                 
+      n4:   [-] n2, n3               labels: t3
+      n5:   leaf j0                 
+      n6:   [if>=] n5, n4            labels: goto L9
+
+  bubbleSort / B4:
+      n0:   leaf j0                 
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t4
+      n3:   leaf v0                 
+      n4:   [=[]] n3, n2             labels: t5
+      n5:   const 1                 
+      n6:   [+] n0, n5               labels: t6
+      n7:   [*] n1, n6               labels: t7
+      n8:   [=[]] n3, n7             labels: t8
+      n9:   [if<=] n4, n8            labels: goto L10
+
+  bubbleSort / B5:
+      n0:   leaf j0                 
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t9, t10
+      n3:   leaf v0                 
+      n4:   [=[]] n3, n2             labels: tmp
+      n5:   const 1                 
+      n6:   [+] n0, n5               labels: t11, t14
+      n7:   [*] n1, n6               labels: t12, t15
+      n8:   [=[]] n3, n7             labels: t13
+      n9:   [[]=] n2, n8             labels: v[]
+      n10:  [[]=] n7, n4             labels: v[]
+      n11:  const TRUE               labels: swapped
+
+  binarySearch / B2:
+      n0:   leaf lo0                
+      n1:   leaf hi0                
+      n2:   [+] n0, n1               labels: t1
+      n3:   const 2                 
+      n4:   [/] n2, n3               labels: mid
+      n5:   const 4                 
+      n6:   [*] n4, n5               labels: t2
+      n7:   leaf v0                 
+      n8:   [=[]] n7, n6             labels: t3
+      n9:   leaf key0               
+      n10:  [if!=] n8, n9            labels: goto L14
+
+  binarySearch / B4:
+      n0:   leaf mid0               
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t4
+      n3:   leaf v0                 
+      n4:   [=[]] n3, n2             labels: t5
+      n5:   leaf key0               
+      n6:   [if>=] n4, n5            labels: goto L15
+
+  join / B4:
+      n0:   leaf i0                 
+      n1:   const 4                 
+      n2:   [*] n0, n1               labels: t1
+      n3:   leaf v0                 
+      n4:   [=[]] n3, n2             labels: t2
+      n5:   [(TEXT)] n4              labels: t3
+      n6:   leaf s0                 
+      n7:   [concat] n6, n5          labels: s
+
+  power / B3:
+      n0:   leaf r0                 
+      n1:   leaf base0              
+      n2:   [*] n0, n1               labels: r
+      n3:   leaf i0                 
+      n4:   const 1                 
+      n5:   [+] n3, n4               labels: i
+
+  main / B4:
+      n0:   leaf n0                 
+      n1:   [(TEXT)] n0              labels: t8
+      n2:   leaf primes0            
+      n3:   [concat] n2, n1          labels: t9
+      n4:   const " "               
+      n5:   [concat] n3, n4          labels: primes
+      n6:   leaf count0             
+      n7:   const 1                 
+      n8:   [+] n6, n7               labels: count
+
+  main / B12:
+      n0:   leaf r0                 
+      n1:   leaf c0                 
+      n2:   [*] n0, n1               labels: t11
+      n3:   [(TEXT)] n2              labels: t12
+      n4:   leaf row0               
+      n5:   [concat] n4, n3          labels: t13
+      n6:   const "\t"              
+      n7:   [concat] n5, n6          labels: row
+
+  main / B30:
+      n0:   leaf ch0                
+      n1:   [(TEXT)] n0              labels: t15
+      n2:   leaf abc0               
+      n3:   [concat] n2, n1          labels: abc
+      n4:   [(NUM)] n0               labels: t16
+      n5:   const 1                 
+      n6:   [+] n4, n5               labels: t17
+      n7:   [(LETTER)] n6            labels: ch
+
+  main / B31:
+      n0:   const "letters: "       
+      n1:   [print] n0              
+      n2:   leaf abc0               
+      n3:   [print] n2              
+      n4:   const ", code of 'Z' = "
+      n5:   [print] n4              
+      n6:   const 'Z'               
+      n7:   [(NUM)] n6               labels: t18
+      n8:   [print] n7              
+      n9:   const 1                  labels: x
+      n10:  const 2                  labels: x.1
+      n11:  const "inner x = "      
+      n12:  [print] n11             
+      n13:  [print] n10             
+      n14:  const "outer x = "      
+      n15:  [print] n14             
+      n16:  [print] n9              
+      n17:  const "2.5^3 = "        
+      n18:  [print] n17             
+      n19:  const 2.5               
+      n20:  [param] n19             
+      n21:  const 3                 
+      n22:  [param] n21             
+      n23:  [call power]             labels: t19
+      n24:  [print] n23             
+      n25:  const ", 7/2 = "        
+      n26:  [print] n25             
+      n27:  const 7                 
+      n28:  [/] n27, n10             labels: t20
+      n29:  [print] n28             
+      n30:  const ", 7.0/2 = "      
+      n31:  [print] n30             
+      n32:  [(REAL)] n10             labels: t21
+      n33:  const 7.0               
+      n34:  [/] n33, n32             labels: t22
+      n35:  [print] n34             
+      n36:  const ", -7 % 3 = "     
+      n37:  [print] n36             
+      n38:  [neg] n27                labels: t23
+      n39:  [%] n38, n21             labels: t24
+      n40:  [print] n39             
+      n41:  const 97                
+      n42:  [param] n41             
+      n43:  [call isPrime]           labels: t25
+      n44:  [ifFalse] n43            labels: goto L51
+
+  (leaf x0 = initial value of x on entry to the block; 'labels' = names holding the node's value at
+   the end of the block.  A node with several labels, or reached twice, is a common subexpression.)
+
+--- 6.3 Loops (dominators and back edges) -----------------------------------
+  [gcd] natural loop: header B0, blocks {B0, B1}, back edge B1 -> B0
+  [bubbleSort] natural loop: header B3, blocks {B3, B4, B5, B6}, back edge B6 -> B3
+  [bubbleSort] natural loop: header B1, blocks {B1, B2, B3, B4, B5, B6, B7, B8}, back edge B8 -> B1
+  [binarySearch] natural loop: header B1, blocks {B1, B2, B4, B5, B6}, back edge B6 -> B1
+  [join] natural loop: header B1, blocks {B1, B2, B3, B4}, back edge B4 -> B1
+  [isPrime] natural loop: header B3, blocks {B3, B4, B6}, back edge B6 -> B3
+  [power] natural loop: header B1, blocks {B1, B2}, back edge B2 -> B1
+  [main] natural loop: header B24, blocks {B24, B25}, back edge B25 -> B24
+  [main] natural loop: header B8, blocks {B8, B9, B10}, back edge B10 -> B8
+  [main] natural loop: header B1, blocks {B1, B2, B3, B4}, back edge B4 -> B1
+  [main] natural loop: header B6, blocks {B6, B7, B8, B9, B10, B11}, back edge B11 -> B6
+  [main] natural loop: header B13, blocks {B13, B14, B15, B16, B17, B18, B19, B20, B21, B22}, back edge B22 -> B13
+
+--- 6.4 Optimisations applied (each change shown as  before  =>  after) -----
+
+  [1] Constant folding & algebraic simplification   (9 changes)
+  Operations whose operands are constants are evaluated at compile time (4 * 8 => 32), identities such as
+  x+0, x*1, x*0, x-x are simplified, and conditional jumps on constant conditions become 'goto' or vanish.
+      [binarySearch] line 44: t6 = - 1                       =>  t6 = -1
+      [join] line 51: t5 = 0 * 4                     =>  t5 = 0
+      [main] line 123: t18 = (NUM) 'Z'                =>  t18 = 90
+      [main] line 133: t20 = 7 / 2                    =>  t20 = 3
+      [main] line 133: t21 = (REAL) 2                 =>  t21 = 2.0
+      [main] line 133: t23 = - 7                      =>  t23 = -7
+      [main] line 133: t22 = 7.0 / 2.0                =>  t22 = 3.5
+      [main] line 133: t24 = -7 % 3                   =>  t24 = -1
+      [main] line 98: t27 = 1 * 2                    =>  t27 = 2
+
+  [2] Constant propagation (global)   (11 changes)
+  Iterative forward data-flow analysis over the CFG with the lattice UNDEF > CONST c > NAC.  Uses of a
+  variable whose value is the same constant on every path are replaced by that constant (enables folding).
+      [binarySearch] line 44: return t6                      =>  return -1
+      [join] line 51: t5 = i * 4                     =>  t5 = 0 * 4
+      [main] line 123: print t18                      =>  print 90
+      [main] line 129: print x.1                      =>  print 2
+      [main] line 131: print x                        =>  print 1
+      [main] line 133: print t20                      =>  print 3
+      [main] line 133: t22 = 7.0 / t21                =>  t22 = 7.0 / 2.0
+      [main] line 133: print t22                      =>  print 3.5
+      [main] line 133: t24 = t23 % 3                  =>  t24 = -7 % 3
+      [main] line 133: print t24                      =>  print -1
+      [main] line 98: t27 = r * 2                    =>  t27 = 1 * 2
+
+  [3] Copy propagation (global)   (20 changes)
+  Available-copies analysis: after 'x = y', later uses of x are replaced by y while neither x nor y is
+  redefined on any path; the copy then often becomes dead.
+      [bubbleSort] line 25: t5 = v[t4]                     =>  t5 = v[t16]
+      [bubbleSort] line 25: t6 = t17                       =>  t6 = t18
+      [bubbleSort] line 25: t7 = t6 * 4                    =>  t7 = t18 * 4
+      [bubbleSort] line 26: tmp = v[t9]                    =>  tmp = v[t16]
+      [bubbleSort] line 27: t10 = t9                       =>  t10 = t16
+      [bubbleSort] line 27: t11 = t17                      =>  t11 = t18
+      [bubbleSort] line 27: t12 = t11 * 4                  =>  t12 = t18 * 4
+      [bubbleSort] line 27: v[t10] = t13                   =>  v[t16] = t13
+      [bubbleSort] line 28: v[t15] = tmp                   =>  v[t12] = tmp
+      [bubbleSort] line 25: t8 = v[t7]                     =>  t8 = v[t19]
+      [bubbleSort] line 27: t13 = v[t12]                   =>  t13 = v[t19]
+      [bubbleSort] line 28: v[t12] = tmp                   =>  v[t19] = tmp
+      [bubbleSort] line 24: t3 = t2 - i                    =>  t3 = t1 - i
+      [binarySearch] line 40: t3 = v[t2]                     =>  t3 = v[t7]
+      [binarySearch] line 41: t5 = v[t4]                     =>  t5 = v[t7]
+      [join] line 51: t2 = v[t1]                     =>  t2 = v[t5]
+      [main] line 108: if t14 == 1 goto L45           =>  if k == 1 goto L45
+      [main] line 109: if t14 == 2 goto L46           =>  if k == 2 goto L46
+      [main] line 110: if t14 == 3 goto L47           =>  if k == 3 goto L47
+      [main] line 98: if c > t10 goto L39            =>  if c > t27 goto L39
+
+  [4] Common subexpression elimination (local, DAG-based)   (4 changes)
+  Each basic block is turned into a DAG (value numbering).  If an expression node already exists and its
+  value is still held by some name, the recomputation is replaced by a copy from that name.
+      [bubbleSort] line 27: t10 = j * 4                    =>  t10 = t9
+      [bubbleSort] line 28: t14 = j + 1                    =>  t14 = t11
+      [bubbleSort] line 28: t15 = t14 * 4                  =>  t15 = t12
+      [bubbleSort] line 24: t2 = n - 1                     =>  t2 = t1
+
+  [5] Common subexpression elimination (global, available expressions)   (5 changes)
+  Available-expressions analysis across blocks: an expression computed on every path to a point (and not
+  killed) is saved in a new temporary at each computation and reused instead of recomputed.
+      [bubbleSort] line 26: t9 = j * 4                     =>  t9 = t16   (value saved in t16 at: t4 = j * 4)
+      [bubbleSort] line 27: t11 = j + 1                    =>  t11 = t17   (value saved in t17 at: t6 = j + 1)
+      [bubbleSort] line 24: j = j + 1                      =>  j = t18   (value saved in t18 at: t17 = j + 1)
+      [bubbleSort] line 27: t12 = t18 * 4                  =>  t12 = t19   (value saved in t19 at: t7 = t18 * 4)
+      [binarySearch] line 41: t4 = mid * 4                   =>  t4 = t7   (value saved in t7 at: t2 = mid * 4)
+
+  [6] Dead-code elimination (liveness)   (25 changes)
+  Backward live-variable analysis; an assignment whose target is never used afterwards (and has no side
+  effect) is deleted.  Repeated until nothing changes.
+      [bubbleSort] line 28: t14 = t11                      =>  (removed: 't14' is never used afterwards)
+      [bubbleSort] line 25: t6 = t18                       =>  (removed: 't6' is never used afterwards)
+      [bubbleSort] line 25: t17 = t18                      =>  (removed: 't17' is never used afterwards)
+      [bubbleSort] line 25: t4 = t16                       =>  (removed: 't4' is never used afterwards)
+      [bubbleSort] line 28: t15 = t12                      =>  (removed: 't15' is never used afterwards)
+      [bubbleSort] line 27: t11 = t18                      =>  (removed: 't11' is never used afterwards)
+      [bubbleSort] line 27: t10 = t16                      =>  (removed: 't10' is never used afterwards)
+      [bubbleSort] line 26: t9 = t16                       =>  (removed: 't9' is never used afterwards)
+      [bubbleSort] line 25: t7 = t19                       =>  (removed: 't7' is never used afterwards)
+      [bubbleSort] line 27: t12 = t19                      =>  (removed: 't12' is never used afterwards)
+      [bubbleSort] line 24: t2 = t1                        =>  (removed: 't2' is never used afterwards)
+      [binarySearch] line 44: t6 = -1                        =>  (removed: 't6' is never used afterwards)
+      [binarySearch] line 40: t2 = t7                        =>  (removed: 't2' is never used afterwards)
+      [binarySearch] line 41: t4 = t7                        =>  (removed: 't4' is never used afterwards)
+      [join] line 51: t1 = t5                        =>  (removed: 't1' is never used afterwards)
+      [main] line 107: t14 = k                        =>  (removed: 't14' is never used afterwards)
+      [main] line 133: t24 = -1                       =>  (removed: 't24' is never used afterwards)
+      [main] line 133: t23 = -7                       =>  (removed: 't23' is never used afterwards)
+      [main] line 133: t22 = 3.5                      =>  (removed: 't22' is never used afterwards)
+      [main] line 133: t21 = 2.0                      =>  (removed: 't21' is never used afterwards)
+      [main] line 133: t20 = 3                        =>  (removed: 't20' is never used afterwards)
+      [main] line 128: x.1 = 2                        =>  (removed: 'x.1' is never used afterwards)
+      [main] line 126: x = 1                          =>  (removed: 'x' is never used afterwards)
+      [main] line 123: t18 = 90                       =>  (removed: 't18' is never used afterwards)
+      [main] line 98: t10 = t27                      =>  (removed: 't10' is never used afterwards)
+
+  [7] Unreachable code & jump optimization   (5 changes)
+  Blocks not reachable from the entry are removed; jumps to jumps are threaded; 'if c goto L1; goto L2; L1:'
+  becomes 'ifNot c goto L2'; jumps to the next instruction and unused labels are deleted.
+      [bubbleSort] line 32: if swapped goto L11 ; goto L6  =>  ifFalse swapped goto L6  (condition inverted)
+      [binarySearch] line 41: goto L16                       =>  jump threaded to L12
+      [power] line 68: if e != 0 goto L29 ; goto L28  =>  if e == 0 goto L28  (condition inverted)
+      [main] line 88: if t7 goto L33 ; goto L31      =>  ifFalse t7 goto L31  (condition inverted)
+      [main] line 98: if c <= t10 goto L40 ; goto L39 =>  if c > t10 goto L39  (condition inverted)
+
+  [8] Loop-invariant code motion   (5 changes)
+  Natural loops are found from back edges (n -> h where h dominates n).  Computations whose operands do not
+  change inside the loop are moved to a new preheader block, so they run once instead of every iteration.
+      [bubbleSort] line 24: t2 = n - 1                     =>  moved out of loop (header B3) into preheader L53
+      [bubbleSort] line 24: t3 = t2 - i                    =>  moved out of loop (header B3) into preheader L53
+      [bubbleSort] line 22: t1 = n - 1                     =>  moved out of loop (header B1) into preheader L54
+      [bubbleSort] line 24: t2 = n - 1                     =>  moved out of loop (header B1) into preheader L54
+      [main] line 98: t10 = r * 2                    =>  moved out of loop (header B8) into preheader L56
+
+  [9] Strength reduction of induction variables   (2 changes)
+  For a basic induction variable i (i = i +/- c only) a derived value t = i * k is replaced by a new
+  variable s initialised to i*k in the preheader and increased by c*k next to every update of i:
+  an expensive multiplication per iteration becomes an addition.
+      [join] line 51: t1 = i * 4             =>  t1 = t5   (t5 = i*4 kept up to date with 't5 = t5 +/- 4*step' after each update of i)
+      [main] line 98: t10 = r * 2            =>  t10 = t27   (t27 = r*2 kept up to date with 't27 = t27 +/- 2*step' after each update of r)
+
+  [10] Machine-dependent optimisation: peephole optimisation of the target code (Phase 7).
+  Global optimisation = the data-flow based passes above (constant/copy propagation, global CSE,
+  liveness-based dead-code elimination, loop optimisation), iterated 22 rounds to a fixed point.
+
+--- 6.5 Optimized three-address code ----------------------------------------
+FUNCTION fib(n)   returns NUM
+     1:   calls = calls + 1
+     2:   if n >= 2 goto L1
+     3:   return n
+  L1:
+     4:   t1 = n - 1
+     5:   param t1
+     6:   t2 = call fib, 1
+     7:   t3 = n - 2
+     8:   param t3
+     9:   t4 = call fib, 1
+    10:   t5 = t2 + t4
+    11:   return t5
+END fib
+
+FUNCTION gcd(a, b)   returns NUM
+  L2:
+     1:   if b == 0 goto L3
+     2:   t = a % b
+     3:   a = b
+     4:   b = t
+     5:   goto L2
+  L3:
+     6:   return a
+END gcd
+
+FUNCTION bubbleSort(v, n)   returns VOID
+     1:   i = 0
+     2:   t1 = n - 1
+  L4:
+     3:   if i >= t1 goto L6
+     4:   swapped = FALSE
+     5:   j = 0
+     6:   t3 = t1 - i
+  L7:
+     7:   if j >= t3 goto L9
+     8:   t16 = j * 4
+     9:   t5 = v[t16]
+    10:   t18 = j + 1
+    11:   t19 = t18 * 4
+    12:   t8 = v[t19]
+    13:   if t5 <= t8 goto L10
+    14:   tmp = v[t16]
+    15:   t13 = v[t19]
+    16:   v[t16] = t13
+    17:   v[t19] = tmp
+    18:   swapped = TRUE
+  L10:
+    19:   j = t18
+    20:   goto L7
+  L9:
+    21:   ifFalse swapped goto L6
+    22:   i = i + 1
+    23:   goto L4
+  L6:
+    24:   return
+END bubbleSort
+
+FUNCTION binarySearch(v, n, key)   returns NUM
+     1:   lo = 0
+     2:   hi = n - 1
+  L12:
+     3:   if lo > hi goto L13
+     4:   t1 = lo + hi
+     5:   mid = t1 / 2
+     6:   t7 = mid * 4
+     7:   t3 = v[t7]
+     8:   if t3 != key goto L14
+     9:   return mid
+  L14:
+    10:   t5 = v[t7]
+    11:   if t5 >= key goto L15
+    12:   lo = mid + 1
+    13:   goto L12
+  L15:
+    14:   hi = mid - 1
+    15:   goto L12
+  L13:
+    16:   return -1
+END binarySearch
+
+FUNCTION join(v, n)   returns TEXT
+     1:   s = "["
+     2:   i = 0
+     3:   t5 = 0
+  L17:
+     4:   if i >= n goto L19
+     5:   if i <= 0 goto L20
+     6:   s = concat s, ", "
+  L20:
+     7:   t2 = v[t5]
+     8:   t3 = (TEXT) t2
+     9:   s = concat s, t3
+    10:   i = i + 1
+    11:   t5 = t5 + 4
+    12:   goto L17
+  L19:
+    13:   t4 = concat s, "]"
+    14:   return t4
+END join
+
+FUNCTION isPrime(n)   returns FLAG
+     1:   if n >= 2 goto L21
+     2:   return FALSE
+  L21:
+     3:   d = 2
+  L22:
+     4:   t1 = d * d
+     5:   if t1 > n goto L24
+     6:   t2 = n % d
+     7:   if t2 != 0 goto L25
+     8:   return FALSE
+  L25:
+     9:   d = d + 1
+    10:   goto L22
+  L24:
+    11:   return TRUE
+END isPrime
+
+FUNCTION power(base, e)   returns REAL
+     1:   r = 1.0
+     2:   i = 0
+  L26:
+     3:   if e == 0 goto L28
+     4:   r = r * base
+     5:   i = i + 1
+     6:   if i < e goto L26
+  L28:
+     7:   return r
+END power
+
+FUNCTION main()   returns VOID
+     1:   calls = 0
+     2:   data[0] = 42
+     3:   data[4] = 7
+     4:   data[8] = 19
+     5:   data[12] = 3
+     6:   data[16] = 88
+     7:   data[20] = 21
+     8:   data[24] = 5
+     9:   data[28] = 64
+    10:   print "before: "
+    11:   param &data
+    12:   param 8
+    13:   t1 = call join, 2
+    14:   print t1
+    15:   println
+    16:   param &data
+    17:   param 8
+    18:   call bubbleSort, 2
+    19:   print "after:  "
+    20:   param &data
+    21:   param 8
+    22:   t2 = call join, 2
+    23:   print t2
+    24:   println
+    25:   print "index of 21 = "
+    26:   param &data
+    27:   param 8
+    28:   param 21
+    29:   t3 = call binarySearch, 3
+    30:   print t3
+    31:   print ", index of 50 = "
+    32:   param &data
+    33:   param 8
+    34:   param 50
+    35:   t4 = call binarySearch, 3
+    36:   print t4
+    37:   println
+    38:   print "fib(15) = "
+    39:   param 15
+    40:   t5 = call fib, 1
+    41:   print t5
+    42:   print " using "
+    43:   print calls
+    44:   print " calls"
+    45:   println
+    46:   print "gcd(84, 36) = "
+    47:   param 84
+    48:   param 36
+    49:   t6 = call gcd, 2
+    50:   print t6
+    51:   println
+    52:   primes = ""
+    53:   count = 0
+    54:   n = 2
+  L30:
+    55:   if count >= 10 goto L32
+    56:   param n
+    57:   t7 = call isPrime, 1
+    58:   ifFalse t7 goto L31
+    59:   t8 = (TEXT) n
+    60:   t9 = concat primes, t8
+    61:   primes = concat t9, " "
+    62:   count = count + 1
+  L31:
+    63:   n = n + 1
+    64:   goto L30
+  L32:
+    65:   print "first 10 primes: "
+    66:   print primes
+    67:   println
+    68:   r = 1
+    69:   t27 = 2
+  L34:
+    70:   if r > 4 goto L36
+    71:   row = ""
+    72:   c = 1
+  L37:
+    73:   if c > 10 goto L39
+    74:   if c > t27 goto L39
+    75:   t11 = r * c
+    76:   t12 = (TEXT) t11
+    77:   t13 = concat row, t12
+    78:   row = concat t13, "\t"
+    79:   c = c + 1
+    80:   goto L37
+  L39:
+    81:   print row
+    82:   println
+    83:   r = r + 1
+    84:   t27 = t27 + 2
+    85:   goto L34
+  L36:
+    86:   k = 1
+  L41:
+    87:   if k > 4 goto L43
+    88:   msg = ""
+    89:   if k == 1 goto L45
+    90:   if k == 2 goto L46
+    91:   if k == 3 goto L47
+    92:   goto L48
+  L45:
+    93:   msg = "one"
+    94:   goto L44
+  L46:
+    95:   msg = "two+"
+  L47:
+    96:   msg = concat msg, "three"
+    97:   goto L44
+  L48:
+    98:   msg = "many"
+  L44:
+    99:   print k
+   100:   print " -> "
+   101:   print msg
+   102:   println
+   103:   k = k + 1
+   104:   goto L41
+  L43:
+   105:   ch = 'A'
+   106:   abc = ""
+  L49:
+   107:   if ch > 'E' goto L50
+   108:   t15 = (TEXT) ch
+   109:   abc = concat abc, t15
+   110:   t16 = (NUM) ch
+   111:   t17 = t16 + 1
+   112:   ch = (LETTER) t17
+   113:   goto L49
+  L50:
+   114:   print "letters: "
+   115:   print abc
+   116:   print ", code of 'Z' = "
+   117:   print 90
+   118:   println
+   119:   print "inner x = "
+   120:   print 2
+   121:   println
+   122:   print "outer x = "
+   123:   print 1
+   124:   println
+   125:   print "2.5^3 = "
+   126:   param 2.5
+   127:   param 3
+   128:   t19 = call power, 2
+   129:   print t19
+   130:   print ", 7/2 = "
+   131:   print 3
+   132:   print ", 7.0/2 = "
+   133:   print 3.5
+   134:   print ", -7 % 3 = "
+   135:   print -1
+   136:   println
+   137:   param 97
+   138:   t25 = call isPrime, 1
+   139:   ifFalse t25 goto L51
+   140:   param 91
+   141:   t26 = call isPrime, 1
+   142:   if t26 goto L51
+   143:   p = TRUE
+   144:   goto L52
+  L51:
+   145:   p = FALSE
+  L52:
+   146:   print "97 prime and 91 not prime: "
+   147:   print p
+   148:   println
+   149:   return
+END main
+
+
+--- 6.6 Original vs optimized, side by side ---------------------------------
+
+  FUNCTION fib
+  ORIGINAL  (12 lines)                          | OPTIMIZED  (12 lines)
+  ----------------------------------------------+----------------------------------------------
+      calls = calls + 1                         |     calls = calls + 1
+      if n >= 2 goto L1                         |     if n >= 2 goto L1
+      return n                                  |     return n
+  L1:                                           | L1:
+      t1 = n - 1                                |     t1 = n - 1
+      param t1                                  |     param t1
+      t2 = call fib, 1                          |     t2 = call fib, 1
+      t3 = n - 2                                |     t3 = n - 2
+      param t3                                  |     param t3
+      t4 = call fib, 1                          |     t4 = call fib, 1
+      t5 = t2 + t4                              |     t5 = t2 + t4
+      return t5                                 |     return t5
+
+  FUNCTION gcd
+  ORIGINAL  (8 lines)                           | OPTIMIZED  (8 lines)
+  ----------------------------------------------+----------------------------------------------
+  L2:                                           | L2:
+      if b == 0 goto L3                         |     if b == 0 goto L3
+      t = a % b                                 |     t = a % b
+      a = b                                     |     a = b
+      b = t                                     |     b = t
+      goto L2                                   |     goto L2
+  L3:                                           | L3:
+      return a                                  |     return a
+
+  FUNCTION bubbleSort
+  ORIGINAL  (40 lines)                          | OPTIMIZED  (29 lines)
+  ----------------------------------------------+----------------------------------------------
+      i = 0                                     |     i = 0
+  L4:                                           |     t1 = n - 1
+      t1 = n - 1                                | L4:
+      if i >= t1 goto L6                        |     if i >= t1 goto L6
+      swapped = FALSE                           |     swapped = FALSE
+      j = 0                                     |     j = 0
+  L7:                                           |     t3 = t1 - i
+      t2 = n - 1                                | L7:
+      t3 = t2 - i                               |     if j >= t3 goto L9
+      if j >= t3 goto L9                        |     t16 = j * 4
+      t4 = j * 4                                |     t5 = v[t16]
+      t5 = v[t4]                                |     t18 = j + 1
+      t6 = j + 1                                |     t19 = t18 * 4
+      t7 = t6 * 4                               |     t8 = v[t19]
+      t8 = v[t7]                                |     if t5 <= t8 goto L10
+      if t5 <= t8 goto L10                      |     tmp = v[t16]
+      t9 = j * 4                                |     t13 = v[t19]
+      tmp = v[t9]                               |     v[t16] = t13
+      t10 = j * 4                               |     v[t19] = tmp
+      t11 = j + 1                               |     swapped = TRUE
+      t12 = t11 * 4                             | L10:
+      t13 = v[t12]                              |     j = t18
+      v[t10] = t13                              |     goto L7
+      t14 = j + 1                               | L9:
+      t15 = t14 * 4                             |     ifFalse swapped goto L6
+      v[t15] = tmp                              |     i = i + 1
+      swapped = TRUE                            |     goto L4
+  L10:                                          | L6:
+  L8:                                           |     return
+      j = j + 1                                 | 
+      goto L7                                   | 
+  L9:                                           | 
+      if swapped goto L11                       | 
+      goto L6                                   | 
+  L11:                                          | 
+  L5:                                           | 
+      i = i + 1                                 | 
+      goto L4                                   | 
+  L6:                                           | 
+      return                                    | 
+
+  FUNCTION binarySearch
+  ORIGINAL  (23 lines)                          | OPTIMIZED  (20 lines)
+  ----------------------------------------------+----------------------------------------------
+      lo = 0                                    |     lo = 0
+      hi = n - 1                                |     hi = n - 1
+  L12:                                          | L12:
+      if lo > hi goto L13                       |     if lo > hi goto L13
+      t1 = lo + hi                              |     t1 = lo + hi
+      mid = t1 / 2                              |     mid = t1 / 2
+      t2 = mid * 4                              |     t7 = mid * 4
+      t3 = v[t2]                                |     t3 = v[t7]
+      if t3 != key goto L14                     |     if t3 != key goto L14
+      return mid                                |     return mid
+  L14:                                          | L14:
+      t4 = mid * 4                              |     t5 = v[t7]
+      t5 = v[t4]                                |     if t5 >= key goto L15
+      if t5 >= key goto L15                     |     lo = mid + 1
+      lo = mid + 1                              |     goto L12
+      goto L16                                  | L15:
+  L15:                                          |     hi = mid - 1
+      hi = mid - 1                              |     goto L12
+  L16:                                          | L13:
+      goto L12                                  |     return -1
+  L13:                                          | 
+      t6 = - 1                                  | 
+      return t6                                 | 
+
+  FUNCTION join
+  ORIGINAL  (17 lines)                          | OPTIMIZED  (17 lines)
+  ----------------------------------------------+----------------------------------------------
+      s = "["                                   |     s = "["
+      i = 0                                     |     i = 0
+  L17:                                          |     t5 = 0
+      if i >= n goto L19                        | L17:
+      if i <= 0 goto L20                        |     if i >= n goto L19
+      s = concat s, ", "                        |     if i <= 0 goto L20
+  L20:                                          |     s = concat s, ", "
+      t1 = i * 4                                | L20:
+      t2 = v[t1]                                |     t2 = v[t5]
+      t3 = (TEXT) t2                            |     t3 = (TEXT) t2
+      s = concat s, t3                          |     s = concat s, t3
+  L18:                                          |     i = i + 1
+      i = i + 1                                 |     t5 = t5 + 4
+      goto L17                                  |     goto L17
+  L19:                                          | L19:
+      t4 = concat s, "]"                        |     t4 = concat s, "]"
+      return t4                                 |     return t4
+
+  FUNCTION isPrime
+  ORIGINAL  (16 lines)                          | OPTIMIZED  (15 lines)
+  ----------------------------------------------+----------------------------------------------
+      if n >= 2 goto L21                        |     if n >= 2 goto L21
+      return FALSE                              |     return FALSE
+  L21:                                          | L21:
+      d = 2                                     |     d = 2
+  L22:                                          | L22:
+      t1 = d * d                                |     t1 = d * d
+      if t1 > n goto L24                        |     if t1 > n goto L24
+      t2 = n % d                                |     t2 = n % d
+      if t2 != 0 goto L25                       |     if t2 != 0 goto L25
+      return FALSE                              |     return FALSE
+  L25:                                          | L25:
+  L23:                                          |     d = d + 1
+      d = d + 1                                 |     goto L22
+      goto L22                                  | L24:
+  L24:                                          |     return TRUE
+      return TRUE                               | 
+
+  FUNCTION power
+  ORIGINAL  (12 lines)                          | OPTIMIZED  (9 lines)
+  ----------------------------------------------+----------------------------------------------
+      r = 1.0                                   |     r = 1.0
+      i = 0                                     |     i = 0
+  L26:                                          | L26:
+      if e != 0 goto L29                        |     if e == 0 goto L28
+      goto L28                                  |     r = r * base
+  L29:                                          |     i = i + 1
+      r = r * base                              |     if i < e goto L26
+      i = i + 1                                 | L28:
+  L27:                                          |     return r
+      if i < e goto L26                         | 
+  L28:                                          | 
+      return r                                  | 
+
+  FUNCTION main
+  ORIGINAL  (182 lines)                         | OPTIMIZED  (167 lines)
+  ----------------------------------------------+----------------------------------------------
+      calls = 0                                 |     calls = 0
+      data[0] = 42                              |     data[0] = 42
+      data[4] = 7                               |     data[4] = 7
+      data[8] = 19                              |     data[8] = 19
+      data[12] = 3                              |     data[12] = 3
+      data[16] = 88                             |     data[16] = 88
+      data[20] = 21                             |     data[20] = 21
+      data[24] = 5                              |     data[24] = 5
+      data[28] = 64                             |     data[28] = 64
+      print "before: "                          |     print "before: "
+      param &data                               |     param &data
+      param 8                                   |     param 8
+      t1 = call join, 2                         |     t1 = call join, 2
+      print t1                                  |     print t1
+      println                                   |     println
+      param &data                               |     param &data
+      param 8                                   |     param 8
+      call bubbleSort, 2                        |     call bubbleSort, 2
+      print "after:  "                          |     print "after:  "
+      param &data                               |     param &data
+      param 8                                   |     param 8
+      t2 = call join, 2                         |     t2 = call join, 2
+      print t2                                  |     print t2
+      println                                   |     println
+      print "index of 21 = "                    |     print "index of 21 = "
+      param &data                               |     param &data
+      param 8                                   |     param 8
+      param 21                                  |     param 21
+      t3 = call binarySearch, 3                 |     t3 = call binarySearch, 3
+      print t3                                  |     print t3
+      print ", index of 50 = "                  |     print ", index of 50 = "
+      param &data                               |     param &data
+      param 8                                   |     param 8
+      param 50                                  |     param 50
+      t4 = call binarySearch, 3                 |     t4 = call binarySearch, 3
+      print t4                                  |     print t4
+      println                                   |     println
+      print "fib(15) = "                        |     print "fib(15) = "
+      param 15                                  |     param 15
+      t5 = call fib, 1                          |     t5 = call fib, 1
+      print t5                                  |     print t5
+      print " using "                           |     print " using "
+      print calls                               |     print calls
+      print " calls"                            |     print " calls"
+      println                                   |     println
+      print "gcd(84, 36) = "                    |     print "gcd(84, 36) = "
+      param 84                                  |     param 84
+      param 36                                  |     param 36
+      t6 = call gcd, 2                          |     t6 = call gcd, 2
+      print t6                                  |     print t6
+      println                                   |     println
+      primes = ""                               |     primes = ""
+      count = 0                                 |     count = 0
+      n = 2                                     |     n = 2
+  L30:                                          | L30:
+      if count >= 10 goto L32                   |     if count >= 10 goto L32
+      param n                                   |     param n
+      t7 = call isPrime, 1                      |     t7 = call isPrime, 1
+      if t7 goto L33                            |     ifFalse t7 goto L31
+      goto L31                                  |     t8 = (TEXT) n
+  L33:                                          |     t9 = concat primes, t8
+      t8 = (TEXT) n                             |     primes = concat t9, " "
+      t9 = concat primes, t8                    |     count = count + 1
+      primes = concat t9, " "                   | L31:
+      count = count + 1                         |     n = n + 1
+  L31:                                          |     goto L30
+      n = n + 1                                 | L32:
+      goto L30                                  |     print "first 10 primes: "
+  L32:                                          |     print primes
+      print "first 10 primes: "                 |     println
+      print primes                              |     r = 1
+      println                                   |     t27 = 2
+      r = 1                                     | L34:
+  L34:                                          |     if r > 4 goto L36
+      if r > 4 goto L36                         |     row = ""
+      row = ""                                  |     c = 1
+      c = 1                                     | L37:
+  L37:                                          |     if c > 10 goto L39
+      if c > 10 goto L39                        |     if c > t27 goto L39
+      t10 = r * 2                               |     t11 = r * c
+      if c <= t10 goto L40                      |     t12 = (TEXT) t11
+      goto L39                                  |     t13 = concat row, t12
+  L40:                                          |     row = concat t13, "\t"
+      t11 = r * c                               |     c = c + 1
+      t12 = (TEXT) t11                          |     goto L37
+      t13 = concat row, t12                     | L39:
+      row = concat t13, "\t"                    |     print row
+  L38:                                          |     println
+      c = c + 1                                 |     r = r + 1
+      goto L37                                  |     t27 = t27 + 2
+  L39:                                          |     goto L34
+      print row                                 | L36:
+      println                                   |     k = 1
+  L35:                                          | L41:
+      r = r + 1                                 |     if k > 4 goto L43
+      goto L34                                  |     msg = ""
+  L36:                                          |     if k == 1 goto L45
+      k = 1                                     |     if k == 2 goto L46
+  L41:                                          |     if k == 3 goto L47
+      if k > 4 goto L43                         |     goto L48
+      msg = ""                                  | L45:
+      t14 = k                                   |     msg = "one"
+      if t14 == 1 goto L45                      |     goto L44
+      if t14 == 2 goto L46                      | L46:
+      if t14 == 3 goto L47                      |     msg = "two+"
+      goto L48                                  | L47:
+  L45:                                          |     msg = concat msg, "three"
+      msg = "one"                               |     goto L44
+      goto L44                                  | L48:
+  L46:                                          |     msg = "many"
+      msg = "two+"                              | L44:
+  L47:                                          |     print k
+      msg = concat msg, "three"                 |     print " -> "
+      goto L44                                  |     print msg
+  L48:                                          |     println
+      msg = "many"                              |     k = k + 1
+  L44:                                          |     goto L41
+      print k                                   | L43:
+      print " -> "                              |     ch = 'A'
+      print msg                                 |     abc = ""
+      println                                   | L49:
+  L42:                                          |     if ch > 'E' goto L50
+      k = k + 1                                 |     t15 = (TEXT) ch
+      goto L41                                  |     abc = concat abc, t15
+  L43:                                          |     t16 = (NUM) ch
+      ch = 'A'                                  |     t17 = t16 + 1
+      abc = ""                                  |     ch = (LETTER) t17
+  L49:                                          |     goto L49
+      if ch > 'E' goto L50                      | L50:
+      t15 = (TEXT) ch                           |     print "letters: "
+      abc = concat abc, t15                     |     print abc
+      t16 = (NUM) ch                            |     print ", code of 'Z' = "
+      t17 = t16 + 1                             |     print 90
+      ch = (LETTER) t17                         |     println
+      goto L49                                  |     print "inner x = "
+  L50:                                          |     print 2
+      print "letters: "                         |     println
+      print abc                                 |     print "outer x = "
+      print ", code of 'Z' = "                  |     print 1
+      t18 = (NUM) 'Z'                           |     println
+      print t18                                 |     print "2.5^3 = "
+      println                                   |     param 2.5
+      x = 1                                     |     param 3
+      x.1 = 2                                   |     t19 = call power, 2
+      print "inner x = "                        |     print t19
+      print x.1                                 |     print ", 7/2 = "
+      println                                   |     print 3
+      print "outer x = "                        |     print ", 7.0/2 = "
+      print x                                   |     print 3.5
+      println                                   |     print ", -7 % 3 = "
+      print "2.5^3 = "                          |     print -1
+      param 2.5                                 |     println
+      param 3                                   |     param 97
+      t19 = call power, 2                       |     t25 = call isPrime, 1
+      print t19                                 |     ifFalse t25 goto L51
+      print ", 7/2 = "                          |     param 91
+      t20 = 7 / 2                               |     t26 = call isPrime, 1
+      print t20                                 |     if t26 goto L51
+      print ", 7.0/2 = "                        |     p = TRUE
+      t21 = (REAL) 2                            |     goto L52
+      t22 = 7.0 / t21                           | L51:
+      print t22                                 |     p = FALSE
+      print ", -7 % 3 = "                       | L52:
+      t23 = - 7                                 |     print "97 prime and 91 not prime: "
+      t24 = t23 % 3                             |     print p
+      print t24                                 |     println
+      println                                   |     return
+      param 97                                  | 
+      t25 = call isPrime, 1                     | 
+      ifFalse t25 goto L51                      | 
+      param 91                                  | 
+      t26 = call isPrime, 1                     | 
+      if t26 goto L51                           | 
+      p = TRUE                                  | 
+      goto L52                                  | 
+  L51:                                          | 
+      p = FALSE                                 | 
+  L52:                                          | 
+      print "97 prime and 91 not prime: "       | 
+      print p                                   | 
+      println                                   | 
+      return                                    | 
+
+--- 6.7 Summary -------------------------------------------------------------
++--------------+------------+-----------+---------+---------------+--------------+
+| function     | TAC before | TAC after | saved   | blocks before | blocks after |
++--------------+------------+-----------+---------+---------------+--------------+
+| fib          | 11         | 11        | 0       | 3             | 3            |
+| gcd          | 6          | 6         | 0       | 3             | 3            |
+| bubbleSort   | 32         | 24        | 8       | 11            | 10           |
+| binarySearch | 18         | 16        | 2       | 9             | 8            |
+| join         | 13         | 14        | -1      | 7             | 6            |
+| isPrime      | 11         | 11        | 0       | 8             | 8            |
+| power        | 8          | 7         | 1       | 6             | 4            |
+| main         | 159        | 149       | 10      | 36            | 31           |
+| TOTAL        | 258        | 238       | 20 (7%) |               |              |
++--------------+------------+-----------+---------+---------------+--------------+

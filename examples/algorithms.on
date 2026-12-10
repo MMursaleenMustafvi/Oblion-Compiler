@@ -1,0 +1,137 @@
+/* algorithms.on - classic algorithms written in OBLION */
+OBLION Algorithms {
+
+    NUM calls = 0;                       // global, updated inside functions
+
+    FUNC NUM fib(NUM n) {                // recursive Fibonacci
+        calls++;
+        IF (n < 2) GIVE n;
+        GIVE fib(n - 1) + fib(n - 2);
+    }
+
+    FUNC NUM gcd(NUM a, NUM b) {         // Euclid with WHILE and %
+        WHILE (b != 0) {
+            NUM t = a % b;
+            a = b;
+            b = t;
+        }
+        GIVE a;
+    }
+
+    FUNC VOID bubbleSort(NUM v[], NUM n) {   // array passed by reference, sorted in place
+        FOR (NUM i = 0; i < n - 1; i++) {
+            FLAG swapped = FALSE;
+            FOR (NUM j = 0; j < n - 1 - i; j++) {
+                IF (v[j] > v[j + 1]) {
+                    NUM tmp = v[j];
+                    v[j] = v[j + 1];
+                    v[j + 1] = tmp;
+                    swapped = TRUE;
+                }
+            }
+            IF (NOT swapped) STOP;
+        }
+    }
+
+    FUNC NUM binarySearch(NUM v[], NUM n, NUM key) {
+        NUM lo = 0, hi = n - 1;
+        WHILE (lo <= hi) {
+            NUM mid = (lo + hi) / 2;
+            IF (v[mid] == key) GIVE mid;
+            IF (v[mid] < key) lo = mid + 1;
+            ELSE hi = mid - 1;
+        }
+        GIVE -1;
+    }
+
+    FUNC TEXT join(NUM v[], NUM n) {
+        TEXT s = "[";
+        FOR (NUM i = 0; i < n; i++) {
+            IF (i > 0) s += ", ";
+            s += v[i];
+        }
+        GIVE s + "]";
+    }
+
+    FUNC FLAG isPrime(NUM n) {
+        IF (n < 2) GIVE FALSE;
+        FOR (NUM d = 2; d * d <= n; d++) {
+            IF (n % d == 0) GIVE FALSE;
+        }
+        GIVE TRUE;
+    }
+
+    FUNC REAL power(REAL base, NUM e) {
+        REAL r = 1.0;
+        NUM i = 0;
+        DO {
+            IF (e == 0) STOP;
+            r *= base;
+            i++;
+        } WHILE (i < e);
+        GIVE r;
+    }
+
+    MAIN {
+        NUM data[8] = {42, 7, 19, 3, 88, 21, 5, 64};
+        SHOW("before: ", join(data, 8));
+        bubbleSort(data, 8);
+        SHOW("after:  ", join(data, 8));
+        SHOW("index of 21 = ", binarySearch(data, 8, 21), ", index of 50 = ", binarySearch(data, 8, 50));
+
+        SHOW("fib(15) = ", fib(15), " using ", calls, " calls");
+        SHOW("gcd(84, 36) = ", gcd(84, 36));
+
+        TEXT primes = "";
+        NUM count = 0;
+        FOR (NUM n = 2; count < 10; n++) {
+            IF (NOT isPrime(n)) SKIP;
+            primes = primes + n + " ";
+            count++;
+        }
+        SHOW("first 10 primes: ", primes);
+
+        // nested loops, multiplication table with STOP
+        FOR (NUM r = 1; r <= 4; r++) {
+            TEXT row = "";
+            FOR (NUM c = 1; c <= 10; c++) {
+                IF (c > r * 2) STOP;
+                row = row + (r * c) + "\t";
+            }
+            SHOW(row);
+        }
+
+        // CHOOSE with fall-through (no STOP between OPTION 2 and 3)
+        FOR (NUM k = 1; k <= 4; k++) {
+            TEXT msg = "";
+            CHOOSE (k) {
+                OPTION 1: msg = "one"; STOP;
+                OPTION 2: msg = "two+";
+                OPTION 3: msg = msg + "three"; STOP;
+                OTHERWISE: msg = "many";
+            }
+            SHOW(k, " -> ", msg);
+        }
+
+        // LETTER arithmetic and conversions
+        LETTER ch = 'A';
+        TEXT abc = "";
+        WHILE (ch <= 'E') {
+            abc = abc + ch;
+            ch = LETTER(ch + 1);
+        }
+        SHOW("letters: ", abc, ", code of 'Z' = ", NUM('Z'));
+
+        // scopes and shadowing
+        NUM x = 1;
+        {
+            NUM x = 2;
+            SHOW("inner x = ", x);
+        }
+        SHOW("outer x = ", x);
+
+        SHOW("2.5^3 = ", power(2.5, 3), ", 7/2 = ", 7 / 2, ", 7.0/2 = ", 7.0 / 2, ", -7 % 3 = ", -7 % 3);
+        FLAG p = isPrime(97) AND NOT isPrime(91);
+        SHOW("97 prime and 91 not prime: ", p);
+    }
+}

@@ -1,0 +1,25 @@
+digraph CFG {
+  subgraph "cluster_grade" {
+    label="grade";
+    "grade_B0" [shape=box, fontname="Consolas", label="B0\lif m < 85 goto L1\l"];
+    "grade_B1" [shape=box, fontname="Consolas", label="B1\lreturn \"A\"\l"];
+    "grade_B2" [shape=box, fontname="Consolas", label="B2\lL1:\lif m < 70 goto L3\l"];
+    "grade_B3" [shape=box, fontname="Consolas", label="B3\lreturn \"B\"\l"];
+    "grade_B4" [shape=box, fontname="Consolas", label="B4\lL3:\lreturn \"C\"\l"];
+    "grade_B0" -> "grade_B2";
+    "grade_B0" -> "grade_B1";
+    "grade_B2" -> "grade_B4";
+    "grade_B2" -> "grade_B3";
+  }
+  subgraph "cluster_main" {
+    label="main";
+    "main_B0" [shape=box, fontname="Consolas", label="B0\lmarks[0] = 91\lmarks[4] = 74\lmarks[8] = 60\li = 0\l"];
+    "main_B1" [shape=box, fontname="Consolas", label="B1\lL5:\lif i >= 3 goto L7\l"];
+    "main_B2" [shape=box, fontname="Consolas", label="B2\lprint \"student \"\lt7 = i + 1\lprint t7\lprint \": \"\lt2 = i * 4\lt3 = marks[t2]\lprint t3\lprint \" -> \"\lparam t3\lt6 = call grade, 1\lprint t6\lprintln\li = t7\lgoto L5\l"];
+    "main_B3" [shape=box, fontname="Consolas", label="B3\lL7:\lreturn\l"];
+    "main_B0" -> "main_B1";
+    "main_B1" -> "main_B3";
+    "main_B1" -> "main_B2";
+    "main_B2" -> "main_B1";
+  }
+}
